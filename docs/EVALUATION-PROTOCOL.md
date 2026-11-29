@@ -9,6 +9,11 @@ Scores are only comparable **within the same tag**. The scenario set, hidden tes
 distractors change between releases; a 17/20 on v0.1.1 and a 18/20 on v0.1.2 are not
 comparable numbers. Always record the tag (or commit) next to every score.
 
+A release tag **freezes the eval set**: the scenario index, hidden tests, distractors
+and difficulty column at that tag are the cohort that tag's score tables describe.
+The current frozen cohort is **v0.1.4** (31 scenarios). Every score table must state
+its tag and its evidence directory; a table that cannot name both is not a result.
+
 ## Repeated runs
 
 Single runs are anecdotal. The statistical protocol is `bench run-all --runs 3` (3 runs
@@ -40,6 +45,30 @@ Rotation policy (recommended): publish each family first as a *scored public coh
 then author successors into the private cohort as the public set saturates. The
 demonstrated saturation point for frontier agents is find-and-fix (17+ consecutive
 passes); private cohorts should weight build and exactly-once invariant classes.
+
+## Contamination statement
+
+The public cohort is contaminated by design over time: everything under `scenarios/`
+is published, and any scenario published before an agent's training cutoff may be in
+that agent's training data. The bias direction is known — contamination inflates
+pass-rates on affected scenarios. It cannot manufacture a pass on a mechanism the
+model has not seen, and it does not change the *relative* comparison between agents
+run on the same frozen set under the same protocol.
+
+Standing mitigations:
+
+- **Private cohorts** (`--scenarios-dir`, above) for any measurement where
+  training-data exposure matters, with the rotation policy as the supply line.
+- **Mechanism rotation**: a contaminated mechanism is retired from scoring and
+  replaced by a successor scenario grading the same invariant on a different surface
+  (the non-duplication rule in REVIEW-CHECKLIST §A cuts both ways).
+- **Jump detection**: a pass-rate that rises materially for the same pinned model and
+  CLI between identical-protocol sweeps is contamination evidence, not skill growth —
+  report it alongside the number.
+
+All numbers published in this repository are public-cohort numbers; read them as
+upper bounds under unseen contamination. The contamination-free equivalent of any
+table is a private-cohort rerun at the same tag with the same protocol.
 
 ## Judge calibration (diagnosis mode)
 
