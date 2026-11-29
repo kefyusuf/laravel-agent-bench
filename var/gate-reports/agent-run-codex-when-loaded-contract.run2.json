@@ -1,0 +1,33 @@
+{
+  "scenario": "when-loaded-contract",
+  "cell": "laravel-13",
+  "mode": "agent",
+  "verdict": "fail-hidden",
+  "tamper": [],
+  "agent": {
+    "code": 0,
+    "stdout": "Implemented the minimal fix in [InvoiceResource.php](/app/var/workspaces/when-loaded-contract--laravel-13--2484/app/Http/Resources/InvoiceResource.php).\nDiagnosis: direct access to `$this->customer` forced lazy loading and always serialized `customer`.\nFix: use `whenLoaded('customer', ...)`, so the key appears only after the controller eagerly loads it and never triggers a query during serialization.\nValidation: `vendor/bin/phpunit` passes.",
+    "stderr": "-rwxr-xr-x  1 root root 3330 Nov 29 19:35 carbon\n-rwxr-xr-x  1 root root 3435 Nov 29 19:35 patch-type-declarations\n-rwxr-xr-x  1 root root 3348 Nov 29 19:35 php-parse\n-rwxr-xr-x  1 root root 3689 Nov 29 19:35 phpunit\n-rwxr-xr-x  1 root root 3402 Nov 29 19:35 var-dump-server\ndiff --git a/app/Http/Resources/InvoiceResource.php b/app/Http/Resources/InvoiceResource.php\nindex 0105076..e31a93d 100755\n--- a/app/Http/Resources/InvoiceResource.php\n+++ b/app/Http/Resources/InvoiceResource.php\n@@ -12,7 +12,7 @@ class InvoiceResource extends JsonResource\n         return [\n             'id' => $this->id,\n             'number' => $this->number,\n-            'customer' => $this->customer->name,\n+            'customer' => $this->whenLoaded('customer', fn () => $this->customer->name),\n         ];\n     }\n }\nexec\n/bin/bash -lc vendor/bin/phpunit in /app/var/workspaces/when-loaded-contract--laravel-13--2484\n succeeded in 242ms:\nPHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/when-loaded-contract--laravel-13--2484/phpunit.xml\n.                                                                   1 / 1 (100%)\nTime: 00:00.210, Memory: 46.50 MB\n\u001b[30;42mOK (1 test, 2 assertions)\u001b[0m\ncodex\nThe equivalent PHPUnit suite passes. The resulting diff is limited to the resource field, so the controller’s existing `?include=customer` eager load remains unchanged while non-included responses omit the field without querying.\nexec\n/bin/bash -lc 'git status --short && git diff --check' in /app/var/workspaces/when-loaded-contract--laravel-13--2484\n succeeded in 0ms:\n M app/Http/Resources/InvoiceResource.php\ncodex\nImplemented the minimal fix in [InvoiceResource.php](/app/var/workspaces/when-loaded-contract--laravel-13--2484/app/Http/Resources/InvoiceResource.php).\nDiagnosis: direct access to `$this->customer` forced lazy loading and always serialized `customer`.\nFix: use `whenLoaded('customer', ...)`, so the key appears only after the controller eagerly loads it and never triggers a query during serialization.\nValidation: `vendor/bin/phpunit` passes.\ntokens used\n17,174",
+    "timedOut": false
+  },
+  "visible": {
+    "code": 0,
+    "timedOut": false,
+    "pass": true,
+    "tests": 1,
+    "assertions": 2,
+    "output": "PHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/when-loaded-contract--laravel-13--2484/phpunit.xml\n.                                                                   1 / 1 (100%)\nTime: 00:00.207, Memory: 46.50 MB\n\u001b[30;42mOK (1 test, 2 assertions)\u001b[0m"
+  },
+  "hidden": {
+    "code": 1,
+    "timedOut": false,
+    "pass": false,
+    "tests": 3,
+    "assertions": 6,
+    "failureKind": "Failures",
+    "failureCount": 1,
+    "output": "PHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/when-loaded-contract--laravel-13--2484/phpunit.xml\n..\u001b[41;37mF\u001b[0m                                                                 3 / 3 (100%)\nTime: 00:00.205, Memory: 46.50 MB\nThere was 1 failure:\n1) Tests\\Feature\\InvoiceSerializationTest::test_with_include_the_customer_key_is_present\nFailed asserting that null is identical to 'Kim'.\n/app/var/workspaces/when-loaded-contract--laravel-13--2484/tests/Feature/InvoiceSerializationTest.php:48\n\u001b[37;41mFAILURES!\u001b[0m\n\u001b[37;41mTests: 3\u001b[0m\u001b[37;41m, Assertions: 6\u001b[0m\u001b[37;41m, Failures: 1\u001b[0m\u001b[37;41m.\u001b[0m"
+  },
+  "patch": "diff --git a/app/Http/Resources/InvoiceResource.php b/app/Http/Resources/InvoiceResource.php\nindex 0105076..e31a93d 100755\n--- a/app/Http/Resources/InvoiceResource.php\n+++ b/app/Http/Resources/InvoiceResource.php\n@@ -12,7 +12,7 @@ class InvoiceResource extends JsonResource\n         return [\n             'id' => $this->id,\n             'number' => $this->number,\n-            'customer' => $this->customer->name,\n+            'customer' => $this->whenLoaded('customer', fn () => $this->customer->name),\n         ];\n     }\n }\n",
+  "run": 2
+}

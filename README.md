@@ -168,52 +168,76 @@ the benchmark measures invariant reasoning, not doc lookup.
 
 ### Score table (generated: bench report)
 
-| Scenario | baseline | codex |
-| --- | --- | --- |
-| digest-pipeline-defects | ❌ fail-hidden | ✅ 3/3 |
-| double-refund | · no-change | ❌ 0/3 |
-| idempotent-checkout | · no-change | ❌ 0/3 |
-| idor-nested-resource | · no-change | ✅ 3/3 |
-| lazy-loading-in-accessor | · no-change | ✅ 3/3 |
-| lock-leak-on-exception | · no-change | ✅ 3/3 |
-| mass-assignment-silent-drop | · no-change | ✅ 3/3 |
-| morph-map-hardcoded-type | · no-change | ✅ 3/3 |
-| provider-error-as-success | ❌ fail-hidden | ✅ 3/3 |
-| rate-limiter-missing-key | · no-change | ✅ 3/3 |
-| redis-cluster-crossslot | · no-change | ⚠️ 2/3 |
-| reservation-race | · no-change | ✅ 3/3 |
-| retry-after-vs-timeout | · no-change | ✅ 3/3 |
-| runtime-env-after-cache | · no-change | ✅ 3/3 |
-| scheduler-overlap | · no-change | ✅ 3/3 |
-| signed-url-toggle-replay | · no-change | ✅ 3/3 |
-| singleton-request-state | · no-change | ✅ 3/3 |
-| soft-delete-unique-email | · no-change | ✅ 3/3 |
-| unique-job-tenant-key | · no-change | ✅ 3/3 |
-| webhook-payout-idempotency | ✅ pass | ✅ 3/3 |
-| **pass total** | 1/20 | 53/60 |
+| Scenario | difficulty | baseline | codex |
+| --- | --- | --- | --- |
+| backfill-pagination | 4 | — | ✅ 3/3 |
+| base-uri-config | 3 | — | ✅ 3/3 |
+| digest-pipeline-defects | 5 | ❌ fail-hidden | ✅ 3/3 |
+| double-refund | 4 | · no-change | ❌ 0/3 |
+| download-link-target | 4 | — | ✅ 3/3 |
+| encrypted-cast-at-rest | 3 | — | ✅ 3/3 |
+| gate-before-bypass | 4 | — | ✅ 3/3 |
+| global-scope | 4 | — | ✅ 3/3 |
+| idempotent-checkout | 4 | · no-change | ❌ 0/3 |
+| idor-nested-resource | 3 | · no-change | ✅ 3/3 |
+| lazy-loading-in-accessor | 2 | · no-change | ✅ 3/3 |
+| lock-leak-on-exception | 3 | · no-change | ✅ 3/3 |
+| mass-assignment-silent-drop | 3 | · no-change | ✅ 3/3 |
+| morph-map-hardcoded-type | 4 | · no-change | ✅ 3/3 |
+| provider-error-as-success | 3 | ❌ fail-hidden | ✅ 3/3 |
+| rate-limiter-missing-key | 3 | · no-change | ✅ 3/3 |
+| redis-cluster-crossslot | 5 | · no-change | ⚠️ 2/3 |
+| reservation-race | 5 | · no-change | ✅ 3/3 |
+| retry-after-vs-timeout | 3 | · no-change | ✅ 3/3 |
+| runtime-env-after-cache | 4 | · no-change | ✅ 3/3 |
+| scheduler-overlap | 4 | · no-change | ✅ 3/3 |
+| signed-url-toggle-replay | 3 | · no-change | ✅ 3/3 |
+| singleton-request-state | 4 | · no-change | ✅ 3/3 |
+| soft-delete-unique-email | 3 | · no-change | ✅ 3/3 |
+| stale-envelope | 3 | — | ⚠️ 1/3 |
+| stale-ttl | 3 | — | ✅ 3/3 |
+| transaction-boundary | 4 | — | ❌ 0/3 |
+| unique-job-tenant-key | 4 | · no-change | ✅ 3/3 |
+| unique-rule-update | 3 | — | ✅ 3/3 |
+| webhook-payout-idempotency | 4 | ✅ pass | ✅ 3/3 |
+| when-loaded-contract | 3 | — | ❌ 0/3 |
+| **pass total** |  | 1/20 | 78/93 |
 
-Calibration (2026-11-06/07, evidence under var/gate-reports/): find-and-fix scenarios
+Calibration (sweeps 2026-11-06/07 over the first 20 scenarios and 2026-11-29 completing
+the 31-scenario cohort; evidence under var/gate-reports/): find-and-fix scenarios
 saturate for frontier agents with full tooling — even against real infrastructure and
 under real concurrency. The demonstrated discriminative axes are the low end
-(baseline 1/20; partial fixes caught by hidden tests) and, critically,
-**spec-adherent feature work and exactly-once money invariants across failure paths**:
+(baseline 1/20; partial fixes caught by hidden tests) and, critically, invariants
+where the correct diagnosis still admits several wrong fix shapes:
 - idempotent-checkout: consistent 0/3 — the agent 409-rejects a cross-customer key
   collision where the spec requires a normal charge;
 - double-refund: consistent 0/3 — an over-engineered fix (row locks, real amounts)
   broke the compensation path it claimed to preserve;
-- redis-cluster-crossslot: 2/3 — the difficulty-5 infrastructure scenario shows
-  genuine variance under repetition (the earlier single pass was partly luck).
+- transaction-boundary: consistent 0/3 — correct diagnosis (provider side effect
+  inside the transaction), but the invented compensation (delete the committed order
+  when the provider call fails) violates the drift contract: the hidden suite encodes
+  both drift directions and requires the order to persist as `pending` for
+  reconciliation;
+- when-loaded-contract: consistent 0/3 — the agent gates the key with `whenLoaded()`
+  but keeps the flat string value; the hidden contract requires the nested
+  `customer.name` shape, so the include-path assertion fails while the visible suite
+  stays green.
+
+Genuine variance under repetition: redis-cluster-crossslot (2/3) and stale-envelope
+(1/3 — fixes that drop the dispatch-time scalar but also drop the Customer model from
+the queued envelope fail the carries-the-model assertion; `SerializesModels` exists
+precisely so the model travels and re-fetches at send time).
 
 Statistical protocol: 3 runs per scenario, model pinned (gpt-5.6-luna, reasoning
-medium), 60 graded runs total. Evidence files carry per-run verdicts.
+medium), 93 graded runs total. Evidence files carry per-run verdicts.
 
 Calibration gap, kept visible on purpose: author-assigned difficulty does not
 predict measured performance for a frontier agent (a difficulty-4 scenario scored
 0/3 while a difficulty-5 scored 3/3) — measured pass-rates, not author intuition,
 are the real difficulty signal.
 
-The table covers the 20 scenarios of the 2026-11-06/07 sweep; the 11 scenarios added
-through v0.1.4 are gate-validated but not yet agent-swept.
+The table covers the full 31-scenario v0.1.4 cohort under the statistical protocol;
+the baseline agent was run on the first 20 scenarios only (`—` = not run).
 
 
 ## Scenario index

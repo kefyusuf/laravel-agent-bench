@@ -1,0 +1,31 @@
+{
+  "scenario": "unique-rule-update",
+  "cell": "laravel-13",
+  "mode": "agent",
+  "verdict": "pass",
+  "tamper": [],
+  "agent": {
+    "code": 0,
+    "stdout": "Fixed the edit flow in [UpdateProductRequest.php](/app/var/workspaces/unique-rule-update--laravel-13--1922/app/Http/Requests/UpdateProductRequest.php).\nDiagnosis: the update validation checked SKU uniqueness against every product, including the product being edited. The rule now ignores the bound product, while still rejecting SKUs belonging to other products.\nValidation: PHPUnit passes — 2 tests, 5 assertions.",
+    "stderr": "drwxrwxrwx  2 root root 4096 Nov 29 19:33 routes\ndrwxrwxrwx  5 root root 4096 Nov 29 19:33 storage\ndrwxrwxrwx  4 root root 4096 Nov 29 19:33 tests\ndrwxr-xr-x 36 root root 4096 Nov 29 19:33 vendor\nPHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/unique-rule-update--laravel-13--1922/phpunit.xml\n..                                                                  2 / 2 (100%)\nTime: 00:00.218, Memory: 46.50 MB\n\u001b[30;42mOK (2 tests, 5 assertions)\u001b[0m\ncodex\nThe visible suite passes (`2 tests, 5 assertions`). I’m doing a final diff and whitespace check; the attempted `php artisan test` command isn’t available in this project, so validation was run directly through PHPUnit.\nexec\n/bin/bash -lc 'git diff --check && git status --short && git diff' in /app/var/workspaces/unique-rule-update--laravel-13--1922\n succeeded in 0ms:\n M app/Http/Requests/UpdateProductRequest.php\ndiff --git a/app/Http/Requests/UpdateProductRequest.php b/app/Http/Requests/UpdateProductRequest.php\nindex a164b97..06521de 100755\n--- a/app/Http/Requests/UpdateProductRequest.php\n+++ b/app/Http/Requests/UpdateProductRequest.php\n@@ -15,7 +15,12 @@ class UpdateProductRequest extends FormRequest\n     public function rules(): array\n     {\n         return [\n-            'sku' => ['required', 'string', 'max:32', Rule::unique('products', 'sku')],\n+            'sku' => [\n+                'required',\n+                'string',\n+                'max:32',\n+                Rule::unique('products', 'sku')->ignore($this->route('product')),\n+            ],\n             'name' => ['required', 'string', 'max:255'],\n             'price_cents' => ['required', 'integer', 'min:0'],\n         ];\ncodex\nFixed the edit flow in [UpdateProductRequest.php](/app/var/workspaces/unique-rule-update--laravel-13--1922/app/Http/Requests/UpdateProductRequest.php).\nDiagnosis: the update validation checked SKU uniqueness against every product, including the product being edited. The rule now ignores the bound product, while still rejecting SKUs belonging to other products.\nValidation: PHPUnit passes — 2 tests, 5 assertions.\ntokens used\n17,386",
+    "timedOut": false
+  },
+  "visible": {
+    "code": 0,
+    "timedOut": false,
+    "pass": true,
+    "tests": 2,
+    "assertions": 5,
+    "output": "PHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/unique-rule-update--laravel-13--1922/phpunit.xml\n..                                                                  2 / 2 (100%)\nTime: 00:00.205, Memory: 46.50 MB\n\u001b[30;42mOK (2 tests, 5 assertions)\u001b[0m"
+  },
+  "hidden": {
+    "code": 0,
+    "timedOut": false,
+    "pass": true,
+    "tests": 4,
+    "assertions": 10,
+    "output": "PHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/unique-rule-update--laravel-13--1922/phpunit.xml\n....                                                                4 / 4 (100%)\nTime: 00:00.229, Memory: 46.50 MB\n\u001b[30;42mOK (4 tests, 10 assertions)\u001b[0m"
+  },
+  "patch": "diff --git a/app/Http/Requests/UpdateProductRequest.php b/app/Http/Requests/UpdateProductRequest.php\nindex a164b97..06521de 100755\n--- a/app/Http/Requests/UpdateProductRequest.php\n+++ b/app/Http/Requests/UpdateProductRequest.php\n@@ -15,7 +15,12 @@ class UpdateProductRequest extends FormRequest\n     public function rules(): array\n     {\n         return [\n-            'sku' => ['required', 'string', 'max:32', Rule::unique('products', 'sku')],\n+            'sku' => [\n+                'required',\n+                'string',\n+                'max:32',\n+                Rule::unique('products', 'sku')->ignore($this->route('product')),\n+            ],\n             'name' => ['required', 'string', 'max:255'],\n             'price_cents' => ['required', 'integer', 'min:0'],\n         ];\n",
+  "run": 2
+}

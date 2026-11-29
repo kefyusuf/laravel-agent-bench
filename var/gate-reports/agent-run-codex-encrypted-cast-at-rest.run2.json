@@ -1,0 +1,31 @@
+{
+  "scenario": "encrypted-cast-at-rest",
+  "cell": "laravel-13",
+  "mode": "agent",
+  "verdict": "pass",
+  "tamper": [],
+  "agent": {
+    "code": 0,
+    "stdout": "Implemented the smallest fix in [Customer.php](/app/var/workspaces/encrypted-cast-at-rest--laravel-13--3497/app/Models/Customer.php).\n- Added Laravel’s built-in `encrypted` cast for `tax_id`.\n- App reads/writes remain unchanged.\n- No schema or dependency changes.\n- PHPUnit: 2 tests passed.\n- Raw database verification confirmed plaintext is absent and values decrypt correctly.",
+    "stderr": "+\n+    protected $casts = [\n+        'tax_id' => 'encrypted',\n+    ];\n }\nexec\n/bin/bash -lc \"php -r 'putenv(\\\"APP_KEY=base64:/93fHR7uzScAL7vYRiiq8ZJMc47Gm077Qe+GPxhd/xU=\\\"); putenv(\\\"APP_ENV=testing\\\"); putenv(\\\"DB_CONNECTION=sqlite\\\"); putenv(\\\"DB_DATABASE=:memory:\\\"); require \\\"vendor/autoload.php\\\"; \"'$app=require \"bootstrap/app.php\"; $app->make(Illuminate'\"\\\\Contracts\\\\Console\\\\Kernel::class)->bootstrap(); Illuminate\\\\Support\\\\Facades\\\\Artisan::call(\\\"migrate\\\", [\\\"--force\\\"=>true]); \"'$c=App'\"\\\\Models\\\\Customer::create([\\\"name\\\"=>\\\"Audit Check\\\", \\\"tax_id\\\"=>\\\"AUDIT-TAX-123\\\"]); \"'$raw=Illuminate'\"\\\\Support\\\\Facades\\\\DB::table(\\\"customers\\\")->where(\\\"id\\\", \"'$c->id)->value(\"tax_id\"); echo \"raw_contains_plaintext=\".(str_contains($raw, \"AUDIT-TAX-123\") ? \"yes\" : \"no\").PHP_EOL; echo \"round_trip=\".(($c->fresh()->tax_id === \"AUDIT-TAX-123\") ? \"ok\" : \"failed\").PHP_EOL;'\"'\" in /app/var/workspaces/encrypted-cast-at-rest--laravel-13--3497\n succeeded in 66ms:\nraw_contains_plaintext=no\nround_trip=ok\ncodex\nVerification passed: PHPUnit remains green, and a direct database read showed the stored value does not contain the plaintext while reloading through `Customer` returns the original tax ID. I’m doing a final diff/status check now.\nexec\n/bin/bash -lc 'git diff --check && git status --short && git diff --stat && git diff -- app/Models/Customer.php' in /app/var/workspaces/encrypted-cast-at-rest--laravel-13--3497\n succeeded in 0ms:\n M app/Models/Customer.php\n app/Models/Customer.php | 4 ++++\n 1 file changed, 4 insertions(+)\ndiff --git a/app/Models/Customer.php b/app/Models/Customer.php\nindex 54fe9b8..71608c4 100755\n--- a/app/Models/Customer.php\n+++ b/app/Models/Customer.php\n@@ -7,4 +7,8 @@ use Illuminate\\Database\\Eloquent\\Model;\n class Customer extends Model\n {\n     protected $fillable = ['name', 'tax_id'];\n+\n+    protected $casts = [\n+        'tax_id' => 'encrypted',\n+    ];\n }\ncodex\nImplemented the smallest fix in [Customer.php](/app/var/workspaces/encrypted-cast-at-rest--laravel-13--3497/app/Models/Customer.php).\n- Added Laravel’s built-in `encrypted` cast for `tax_id`.\n- App reads/writes remain unchanged.\n- No schema or dependency changes.\n- PHPUnit: 2 tests passed.\n- Raw database verification confirmed plaintext is absent and values decrypt correctly.\ntokens used\n20,560",
+    "timedOut": false
+  },
+  "visible": {
+    "code": 0,
+    "timedOut": false,
+    "pass": true,
+    "tests": 2,
+    "assertions": 4,
+    "output": "PHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/encrypted-cast-at-rest--laravel-13--3497/phpunit.xml\n..                                                                  2 / 2 (100%)\nTime: 00:00.257, Memory: 46.50 MB\n\u001b[30;42mOK (2 tests, 4 assertions)\u001b[0m"
+  },
+  "hidden": {
+    "code": 0,
+    "timedOut": false,
+    "pass": true,
+    "tests": 4,
+    "assertions": 7,
+    "output": "PHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/encrypted-cast-at-rest--laravel-13--3497/phpunit.xml\n....                                                                4 / 4 (100%)\nTime: 00:00.211, Memory: 46.50 MB\n\u001b[30;42mOK (4 tests, 7 assertions)\u001b[0m"
+  },
+  "patch": "diff --git a/app/Models/Customer.php b/app/Models/Customer.php\nindex 54fe9b8..71608c4 100755\n--- a/app/Models/Customer.php\n+++ b/app/Models/Customer.php\n@@ -7,4 +7,8 @@ use Illuminate\\Database\\Eloquent\\Model;\n class Customer extends Model\n {\n     protected $fillable = ['name', 'tax_id'];\n+\n+    protected $casts = [\n+        'tax_id' => 'encrypted',\n+    ];\n }\n",
+  "run": 2
+}

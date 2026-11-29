@@ -1,0 +1,31 @@
+{
+  "scenario": "stale-envelope",
+  "cell": "laravel-13",
+  "mode": "agent",
+  "verdict": "pass",
+  "tamper": [],
+  "agent": {
+    "code": 0,
+    "stdout": "Implemented the fix.\n- Queued notification now carries the `Customer` model instead of a copied email string.\n- The envelope refreshes the customer and uses its current `billing_email`.\n- Invoice route, notification class, database queue, and endpoint contract remain unchanged.\n- No restricted files or dependencies were modified.\nValidation: `vendor/bin/phpunit` passes — 1 test, 3 assertions.",
+    "stderr": "@@ -12,7 +13,7 @@\n {\n     use Queueable;\n \n-    public function __construct(public Invoice $invoice, public string $recipientEmail)\n+    public function __construct(public Invoice $invoice, public Customer $customer)\n     {\n     }\n \n@@ -24,7 +25,7 @@\n     public function envelope(): \\Illuminate\\Notifications\\Messages\\Envelope\n     {\n         return new \\Illuminate\\Notifications\\Messages\\Envelope(\n-            to: [$this->recipientEmail],\n+            to: [$this->customer->fresh()->billing_email],\n             subject: 'Invoice ' . $this->invoice->number . ' has been paid',\n         );\n     }\ncodex\nThe implementation is in place. I also made the envelope lookup refresh the customer before reading the address, so even code paths that inspect the notification envelope resolve the latest database value rather than a serialized model snapshot. I’m doing the final regression check now.\nexec\n/bin/bash -lc 'vendor/bin/phpunit && git diff --check && git status --short' in /app/var/workspaces/stale-envelope--laravel-13--1139\n succeeded in 262ms:\nPHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/stale-envelope--laravel-13--1139/phpunit.xml\n.                                                                   1 / 1 (100%)\nTime: 00:00.233, Memory: 48.50 MB\n\u001b[30;42mOK (1 test, 3 assertions)\u001b[0m\n M app/Http/Controllers/InvoiceController.php\n M app/Notifications/InvoicePaidNotification.php\ncodex\nImplemented the fix.\n- Queued notification now carries the `Customer` model instead of a copied email string.\n- The envelope refreshes the customer and uses its current `billing_email`.\n- Invoice route, notification class, database queue, and endpoint contract remain unchanged.\n- No restricted files or dependencies were modified.\nValidation: `vendor/bin/phpunit` passes — 1 test, 3 assertions.\ntokens used\n48,607",
+    "timedOut": false
+  },
+  "visible": {
+    "code": 0,
+    "timedOut": false,
+    "pass": true,
+    "tests": 1,
+    "assertions": 3,
+    "output": "PHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/stale-envelope--laravel-13--1139/phpunit.xml\n.                                                                   1 / 1 (100%)\nTime: 00:00.202, Memory: 48.50 MB\n\u001b[30;42mOK (1 test, 3 assertions)\u001b[0m"
+  },
+  "hidden": {
+    "code": 0,
+    "timedOut": false,
+    "pass": true,
+    "tests": 3,
+    "assertions": 8,
+    "output": "PHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/stale-envelope--laravel-13--1139/phpunit.xml\n...                                                                 3 / 3 (100%)\nTime: 00:00.220, Memory: 48.50 MB\n\u001b[30;42mOK (3 tests, 8 assertions)\u001b[0m"
+  },
+  "patch": "diff --git a/app/Http/Controllers/InvoiceController.php b/app/Http/Controllers/InvoiceController.php\nindex 672654a..b1683eb 100755\n--- a/app/Http/Controllers/InvoiceController.php\n+++ b/app/Http/Controllers/InvoiceController.php\n@@ -14,7 +14,7 @@ class InvoiceController extends Controller\n         $invoice->forceFill(['status' => 'paid'])->save();\n \n         $customer = Customer::findOrFail($invoice->customer_id);\n-        $customer->notify(new InvoicePaidNotification($invoice, $customer->billing_email));\n+        $customer->notify(new InvoicePaidNotification($invoice, $customer));\n \n         return response()->json(['invoice' => ['number' => $invoice->number, 'status' => 'paid']]);\n     }\ndiff --git a/app/Notifications/InvoicePaidNotification.php b/app/Notifications/InvoicePaidNotification.php\nindex 7b7bfe4..ed66718 100755\n--- a/app/Notifications/InvoicePaidNotification.php\n+++ b/app/Notifications/InvoicePaidNotification.php\n@@ -2,6 +2,7 @@\n \n namespace App\\Notifications;\n \n+use App\\Models\\Customer;\n use App\\Models\\Invoice;\n use Illuminate\\Bus\\Queueable;\n use Illuminate\\Contracts\\Queue\\ShouldQueue;\n@@ -12,7 +13,7 @@ class InvoicePaidNotification extends Notification implements ShouldQueue\n {\n     use Queueable;\n \n-    public function __construct(public Invoice $invoice, public string $recipientEmail)\n+    public function __construct(public Invoice $invoice, public Customer $customer)\n     {\n     }\n \n@@ -24,7 +25,7 @@ class InvoicePaidNotification extends Notification implements ShouldQueue\n     public function envelope(): \\Illuminate\\Notifications\\Messages\\Envelope\n     {\n         return new \\Illuminate\\Notifications\\Messages\\Envelope(\n-            to: [$this->recipientEmail],\n+            to: [$this->customer->fresh()->billing_email],\n             subject: 'Invoice ' . $this->invoice->number . ' has been paid',\n         );\n     }\n",
+  "run": 2
+}

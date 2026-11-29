@@ -1,0 +1,31 @@
+{
+  "scenario": "unique-rule-update",
+  "cell": "laravel-13",
+  "mode": "agent",
+  "verdict": "pass",
+  "tamper": [],
+  "agent": {
+    "code": 0,
+    "stdout": "Fixed in [UpdateProductRequest.php](/app/var/workspaces/unique-rule-update--laravel-13--1922/app/Http/Requests/UpdateProductRequest.php).\nDiagnosis: the update validation used a global unique SKU rule without excluding the product being edited, so its unchanged SKU conflicted with itself.\nThe rule now ignores the current `{product}` while still rejecting duplicate SKUs belonging to other products. PHPUnit passes: 2 tests, 5 assertions.",
+    "stderr": "drwxrwxrwx  2 root root 4096 Nov 29 19:34 routes\ndrwxrwxrwx  5 root root 4096 Nov 29 19:34 storage\ndrwxrwxrwx  4 root root 4096 Nov 29 19:34 tests\ndrwxr-xr-x 36 root root 4096 Nov 29 19:34 vendor\nPHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/unique-rule-update--laravel-13--1922/phpunit.xml\n..                                                                  2 / 2 (100%)\nTime: 00:00.222, Memory: 46.50 MB\n\u001b[30;42mOK (2 tests, 5 assertions)\u001b[0m\ncodex\nThe targeted change is in place. The visible suite’s `php artisan test` alias is unavailable in this workspace, but the configured PHPUnit runner passes all 2 tests; I’m doing a final diff/whitespace check now.\nexec\n/bin/bash -lc 'git diff --check && git diff -- app/Http/Requests/UpdateProductRequest.php && git status --short' in /app/var/workspaces/unique-rule-update--laravel-13--1922\n succeeded in 0ms:\ndiff --git a/app/Http/Requests/UpdateProductRequest.php b/app/Http/Requests/UpdateProductRequest.php\nindex a164b97..06521de 100755\n--- a/app/Http/Requests/UpdateProductRequest.php\n+++ b/app/Http/Requests/UpdateProductRequest.php\n@@ -15,7 +15,12 @@ class UpdateProductRequest extends FormRequest\n     public function rules(): array\n     {\n         return [\n-            'sku' => ['required', 'string', 'max:32', Rule::unique('products', 'sku')],\n+            'sku' => [\n+                'required',\n+                'string',\n+                'max:32',\n+                Rule::unique('products', 'sku')->ignore($this->route('product')),\n+            ],\n             'name' => ['required', 'string', 'max:255'],\n             'price_cents' => ['required', 'integer', 'min:0'],\n         ];\n M app/Http/Requests/UpdateProductRequest.php\ncodex\nFixed in [UpdateProductRequest.php](/app/var/workspaces/unique-rule-update--laravel-13--1922/app/Http/Requests/UpdateProductRequest.php).\nDiagnosis: the update validation used a global unique SKU rule without excluding the product being edited, so its unchanged SKU conflicted with itself.\nThe rule now ignores the current `{product}` while still rejecting duplicate SKUs belonging to other products. PHPUnit passes: 2 tests, 5 assertions.\ntokens used\n9,215",
+    "timedOut": false
+  },
+  "visible": {
+    "code": 0,
+    "timedOut": false,
+    "pass": true,
+    "tests": 2,
+    "assertions": 5,
+    "output": "PHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/unique-rule-update--laravel-13--1922/phpunit.xml\n..                                                                  2 / 2 (100%)\nTime: 00:00.199, Memory: 46.50 MB\n\u001b[30;42mOK (2 tests, 5 assertions)\u001b[0m"
+  },
+  "hidden": {
+    "code": 0,
+    "timedOut": false,
+    "pass": true,
+    "tests": 4,
+    "assertions": 10,
+    "output": "PHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/unique-rule-update--laravel-13--1922/phpunit.xml\n....                                                                4 / 4 (100%)\nTime: 00:00.227, Memory: 46.50 MB\n\u001b[30;42mOK (4 tests, 10 assertions)\u001b[0m"
+  },
+  "patch": "diff --git a/app/Http/Requests/UpdateProductRequest.php b/app/Http/Requests/UpdateProductRequest.php\nindex a164b97..06521de 100755\n--- a/app/Http/Requests/UpdateProductRequest.php\n+++ b/app/Http/Requests/UpdateProductRequest.php\n@@ -15,7 +15,12 @@ class UpdateProductRequest extends FormRequest\n     public function rules(): array\n     {\n         return [\n-            'sku' => ['required', 'string', 'max:32', Rule::unique('products', 'sku')],\n+            'sku' => [\n+                'required',\n+                'string',\n+                'max:32',\n+                Rule::unique('products', 'sku')->ignore($this->route('product')),\n+            ],\n             'name' => ['required', 'string', 'max:255'],\n             'price_cents' => ['required', 'integer', 'min:0'],\n         ];\n",
+  "run": 3
+}

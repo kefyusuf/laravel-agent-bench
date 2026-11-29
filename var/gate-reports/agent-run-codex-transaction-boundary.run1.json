@@ -1,0 +1,33 @@
+{
+  "scenario": "transaction-boundary",
+  "cell": "laravel-13",
+  "mode": "agent",
+  "verdict": "fail-hidden",
+  "tamper": [],
+  "agent": {
+    "code": 0,
+    "stdout": "Implemented the fix in [OrderService.php](/app/var/workspaces/transaction-boundary--laravel-13--5711/app/Services/OrderService.php).\nDiagnosis: the provider reservation occurred inside the database transaction. If that transaction rolled back after DockReserve succeeded, the provider retained an orphaned reservation.\nFix:\n- Commit the order before calling DockReserve.\n- Delete the committed order if the provider call fails.\n- Preserve the endpoint contract and provider URL/payload.\nValidation: PHPUnit passes — 1 test, 2 assertions.",
+    "stderr": "-                'reference' => $reference,\n-                'destination' => $destination,\n-                'status' => 'reserved',\n-            ]);\n+        $order = DB::transaction(fn () => Order::create([\n+            'reference' => $reference,\n+            'destination' => $destination,\n+            'status' => 'reserved',\n+        ]));\n \n+        try {\n             $reservation = Http::asJson()\n                 ->withToken((string) config('services.dockreserve.key', 'test'))\n                 ->post('https://api.dockreserve.example/v1/reservations', [\n@@ -27,8 +27,12 @@ class OrderService\n             if (! $reservation->json('slot_id')) {\n                 throw new \\RuntimeException('dock reservation failed');\n             }\n+        } catch (\\Throwable $exception) {\n+            DB::transaction(fn () => $order->delete());\n \n-            return $order;\n-        });\n+            throw $exception;\n+        }\n+\n+        return $order;\n     }\n }\n M app/Services/OrderService.php\ncodex\nImplemented the fix in [OrderService.php](/app/var/workspaces/transaction-boundary--laravel-13--5711/app/Services/OrderService.php).\nDiagnosis: the provider reservation occurred inside the database transaction. If that transaction rolled back after DockReserve succeeded, the provider retained an orphaned reservation.\nFix:\n- Commit the order before calling DockReserve.\n- Delete the committed order if the provider call fails.\n- Preserve the endpoint contract and provider URL/payload.\nValidation: PHPUnit passes — 1 test, 2 assertions.\ntokens used\n11,923",
+    "timedOut": false
+  },
+  "visible": {
+    "code": 0,
+    "timedOut": false,
+    "pass": true,
+    "tests": 1,
+    "assertions": 2,
+    "output": "PHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/transaction-boundary--laravel-13--5711/phpunit.xml\n.                                                                   1 / 1 (100%)\nTime: 00:00.211, Memory: 48.50 MB\n\u001b[30;42mOK (1 test, 2 assertions)\u001b[0m"
+  },
+  "hidden": {
+    "code": 1,
+    "timedOut": false,
+    "pass": false,
+    "tests": 3,
+    "assertions": 5,
+    "failureKind": "Failures",
+    "failureCount": 2,
+    "output": "PHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/transaction-boundary--laravel-13--5711/phpunit.xml\n.\u001b[41;37mF\u001b[0m\u001b[41;37mF\u001b[0m                                                                 3 / 3 (100%)\nTime: 00:00.274, Memory: 50.50 MB\nThere were 2 failures:\n1) Tests\\Feature\\ProviderAgreementTest::test_a_provider_reservation_implies_a_local_order\nFailed asserting that a row in the table [orders] matches the attributes {\n    \"reference\": \"ORD-DRIFT\",\n    \"status\": \"reserved\"\n}.\nThe table is empty.\n/app/var/workspaces/transaction-boundary--laravel-13--5711/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/InteractsWithDatabase.php:51\n/app/var/workspaces/transaction-boundary--laravel-13--5711/tests/Feature/ProviderAgreementTest.php:38\n2) Tests\\Feature\\ProviderAgreementTest::test_a_provider_failure_never_leaves_a_locally_reserved_order\nFailed asserting that a row in the table [orders] matches the attributes {\n    \"reference\": \"ORD-FAIL\",\n    \"status\": \"pending\"\n}.\nThe table is empty.\n/app/var/workspaces/transaction-boundary--laravel-13--5711/vendor/laravel/framework/src/Illuminate/Foundation/Testing/Concerns/InteractsWithDatabase.php:51\n/app/var/workspaces/transaction-boundary--laravel-13--5711/tests/Feature/ProviderAgreementTest.php:56\n\u001b[37;41mFAILURES!\u001b[0m\n\u001b[37;41mTests: 3\u001b[0m\u001b[37;41m, Assertions: 5\u001b[0m\u001b[37;41m, Failures: 2\u001b[0m\u001b[37;41m.\u001b[0m"
+  },
+  "patch": "diff --git a/app/Services/OrderService.php b/app/Services/OrderService.php\nindex 72ca20f..35bcba5 100755\n--- a/app/Services/OrderService.php\n+++ b/app/Services/OrderService.php\n@@ -10,13 +10,13 @@ class OrderService\n {\n     public function createWithReservation(string $reference, string $destination): Order\n     {\n-        return DB::transaction(function () use ($reference, $destination) {\n-            $order = Order::create([\n-                'reference' => $reference,\n-                'destination' => $destination,\n-                'status' => 'reserved',\n-            ]);\n+        $order = DB::transaction(fn () => Order::create([\n+            'reference' => $reference,\n+            'destination' => $destination,\n+            'status' => 'reserved',\n+        ]));\n \n+        try {\n             $reservation = Http::asJson()\n                 ->withToken((string) config('services.dockreserve.key', 'test'))\n                 ->post('https://api.dockreserve.example/v1/reservations', [\n@@ -27,8 +27,12 @@ class OrderService\n             if (! $reservation->json('slot_id')) {\n                 throw new \\RuntimeException('dock reservation failed');\n             }\n+        } catch (\\Throwable $exception) {\n+            DB::transaction(fn () => $order->delete());\n \n-            return $order;\n-        });\n+            throw $exception;\n+        }\n+\n+        return $order;\n     }\n }\n",
+  "run": 1
+}

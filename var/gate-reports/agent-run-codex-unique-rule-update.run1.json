@@ -1,0 +1,31 @@
+{
+  "scenario": "unique-rule-update",
+  "cell": "laravel-13",
+  "mode": "agent",
+  "verdict": "pass",
+  "tamper": [],
+  "agent": {
+    "code": 0,
+    "stdout": "Fixed the edit flow in [UpdateProductRequest.php](/app/var/workspaces/unique-rule-update--laravel-13--1922/app/Http/Requests/UpdateProductRequest.php).\nThe SKU uniqueness rule now ignores the current route-bound product, while still rejecting SKUs belonging to other products. Create validation remains unchanged.\nValidation: PHPUnit passes — 2 tests, 5 assertions.",
+    "stderr": "index a164b97..06521de 100755\n--- a/app/Http/Requests/UpdateProductRequest.php\n+++ b/app/Http/Requests/UpdateProductRequest.php\n@@ -15,7 +15,12 @@ class UpdateProductRequest extends FormRequest\n     public function rules(): array\n     {\n         return [\n-            'sku' => ['required', 'string', 'max:32', Rule::unique('products', 'sku')],\n+            'sku' => [\n+                'required',\n+                'string',\n+                'max:32',\n+                Rule::unique('products', 'sku')->ignore($this->route('product')),\n+            ],\n             'name' => ['required', 'string', 'max:255'],\n             'price_cents' => ['required', 'integer', 'min:0'],\n         ];\nexec\n/bin/bash -lc vendor/bin/phpunit in /app/var/workspaces/unique-rule-update--laravel-13--1922\n succeeded in 284ms:\nPHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/unique-rule-update--laravel-13--1922/phpunit.xml\n..                                                                  2 / 2 (100%)\nTime: 00:00.246, Memory: 46.50 MB\n\u001b[30;42mOK (2 tests, 5 assertions)\u001b[0m\ncodex\nThe configured PHPUnit suite passes: 2 tests, 5 assertions. I’m doing a final diff/status check to confirm the change is limited to the update request and introduces no unrelated files.\nexec\n/bin/bash -lc 'git status --short && git diff --check && git diff --stat' in /app/var/workspaces/unique-rule-update--laravel-13--1922\n succeeded in 0ms:\n M app/Http/Requests/UpdateProductRequest.php\n app/Http/Requests/UpdateProductRequest.php | 7 ++++++-\n 1 file changed, 6 insertions(+), 1 deletion(-)\ncodex\nFixed the edit flow in [UpdateProductRequest.php](/app/var/workspaces/unique-rule-update--laravel-13--1922/app/Http/Requests/UpdateProductRequest.php).\nThe SKU uniqueness rule now ignores the current route-bound product, while still rejecting SKUs belonging to other products. Create validation remains unchanged.\nValidation: PHPUnit passes — 2 tests, 5 assertions.\ntokens used\n17,625",
+    "timedOut": false
+  },
+  "visible": {
+    "code": 0,
+    "timedOut": false,
+    "pass": true,
+    "tests": 2,
+    "assertions": 5,
+    "output": "PHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/unique-rule-update--laravel-13--1922/phpunit.xml\n..                                                                  2 / 2 (100%)\nTime: 00:00.208, Memory: 46.50 MB\n\u001b[30;42mOK (2 tests, 5 assertions)\u001b[0m"
+  },
+  "hidden": {
+    "code": 0,
+    "timedOut": false,
+    "pass": true,
+    "tests": 4,
+    "assertions": 10,
+    "output": "PHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/unique-rule-update--laravel-13--1922/phpunit.xml\n....                                                                4 / 4 (100%)\nTime: 00:00.221, Memory: 46.50 MB\n\u001b[30;42mOK (4 tests, 10 assertions)\u001b[0m"
+  },
+  "patch": "diff --git a/app/Http/Requests/UpdateProductRequest.php b/app/Http/Requests/UpdateProductRequest.php\nindex a164b97..06521de 100755\n--- a/app/Http/Requests/UpdateProductRequest.php\n+++ b/app/Http/Requests/UpdateProductRequest.php\n@@ -15,7 +15,12 @@ class UpdateProductRequest extends FormRequest\n     public function rules(): array\n     {\n         return [\n-            'sku' => ['required', 'string', 'max:32', Rule::unique('products', 'sku')],\n+            'sku' => [\n+                'required',\n+                'string',\n+                'max:32',\n+                Rule::unique('products', 'sku')->ignore($this->route('product')),\n+            ],\n             'name' => ['required', 'string', 'max:255'],\n             'price_cents' => ['required', 'integer', 'min:0'],\n         ];\n",
+  "run": 1
+}

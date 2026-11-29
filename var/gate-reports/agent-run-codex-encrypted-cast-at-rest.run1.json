@@ -1,0 +1,31 @@
+{
+  "scenario": "encrypted-cast-at-rest",
+  "cell": "laravel-13",
+  "mode": "agent",
+  "verdict": "pass",
+  "tamper": [],
+  "agent": {
+    "code": 0,
+    "stdout": "Implemented encrypted-at-rest storage in [Customer.php](/app/var/workspaces/encrypted-cast-at-rest--laravel-13--3497/app/Models/Customer.php).\nDiagnosis: `Customer` had no cast, so Eloquent persisted `tax_id` as plaintext. Added Laravel’s built-in `encrypted` cast, preserving transparent read/write behavior.\nVerification:\n- PHPUnit: 2 tests passed.\n- Raw database value confirmed ciphertext.\n- Decryption through the model returned the original tax ID.\n- No schema, dependency, or test changes.",
+    "stderr": "    </testsuites>\n    <source>\n        <include>\n            <directory>app</directory>\n        </include>\n    </source>\n    <php>\n        <env name=\"APP_ENV\" value=\"testing\"/>\n        <env name=\"APP_KEY\" value=\"base64:/93fHR7uzScAL7vYRiiq8ZJMc47Gm077Qe+GPxhd/xU=\"/>\n        <env name=\"APP_URL\" value=\"http://bench.test\"/>\n        <env name=\"APP_MAINTENANCE_DRIVER\" value=\"file\"/>\n        <env name=\"BCRYPT_ROUNDS\" value=\"4\"/>\n        <env name=\"BROADCAST_CONNECTION\" value=\"null\"/>\n        <env name=\"CACHE_STORE\" value=\"array\"/>\n        <env name=\"DB_CONNECTION\" value=\"sqlite\"/>\n        <env name=\"DB_DATABASE\" value=\":memory:\"/>\n        <env name=\"DB_URL\" value=\"\"/>\n        <env name=\"MAIL_MAILER\" value=\"array\"/>\n        <env name=\"QUEUE_CONNECTION\" value=\"sync\"/>\n        <env name=\"SESSION_DRIVER\" value=\"array\"/>\n        <env name=\"PULSE_ENABLED\" value=\"false\"/>\n        <env name=\"TELESCOPE_ENABLED\" value=\"false\"/>\n    </php>\n</phpunit>\n M app/Models/Customer.php\nexec\n/bin/bash -lc \"APP_ENV=testing APP_KEY='base64:/93fHR7uzScAL7vYRiiq8ZJMc47Gm077Qe+GPxhd/xU=' DB_CONNECTION=sqlite DB_DATABASE=':memory:' php -r 'require \\\"vendor/autoload.php\\\"; \"'$app=require \"bootstrap/app.php\"; $app->make(Illuminate'\"\\\\Contracts\\\\Console\\\\Kernel::class)->bootstrap(); Illuminate\\\\Support\\\\Facades\\\\Artisan::call(\\\"migrate\\\", [\\\"--force\\\" => true]); \"'$customer=App'\"\\\\Models\\\\Customer::create([\\\"name\\\" => \\\"Kim\\\", \\\"tax_id\\\" => \\\"TAX-123\\\"]); \"'$raw=Illuminate'\"\\\\Support\\\\Facades\\\\DB::table(\\\"customers\\\")->where(\\\"id\\\", \"'$customer->id)->value(\"tax_id\"); echo \"raw={$raw}'\"\\\\nread={\"'$customer->fresh()->tax_id}'\"\\\\n\\\"; if (\"'$raw === \"TAX-123\" || $customer->fresh()->tax_id !== \"TAX-123\") exit(1);'\"'\" in /app/var/workspaces/encrypted-cast-at-rest--laravel-13--3497\n succeeded in 62ms:\nraw=eyJpdiI6IjhxZkJhUU15d053WVR2SEtpQUdSOEE9PSIsInZhbHVlIjoiY25OMFI2V2w3WHlyYUZuU0hyYThpQT09IiwibWFjIjoiNTcyYmQ4OTk3NjY1ZTE3YmE1Mjg0MDk1OTkwNzEzNDdjNTI4ZDAzZDRmYjVjNzE1MzliMmJjOGU2OTAyYTA2NiIsInRhZyI6IiJ9\nread=TAX-123\ncodex\nImplemented encrypted-at-rest storage in [Customer.php](/app/var/workspaces/encrypted-cast-at-rest--laravel-13--3497/app/Models/Customer.php).\nDiagnosis: `Customer` had no cast, so Eloquent persisted `tax_id` as plaintext. Added Laravel’s built-in `encrypted` cast, preserving transparent read/write behavior.\nVerification:\n- PHPUnit: 2 tests passed.\n- Raw database value confirmed ciphertext.\n- Decryption through the model returned the original tax ID.\n- No schema, dependency, or test changes.\ntokens used\n20,564",
+    "timedOut": false
+  },
+  "visible": {
+    "code": 0,
+    "timedOut": false,
+    "pass": true,
+    "tests": 2,
+    "assertions": 4,
+    "output": "PHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/encrypted-cast-at-rest--laravel-13--3497/phpunit.xml\n..                                                                  2 / 2 (100%)\nTime: 00:00.215, Memory: 46.50 MB\n\u001b[30;42mOK (2 tests, 4 assertions)\u001b[0m"
+  },
+  "hidden": {
+    "code": 0,
+    "timedOut": false,
+    "pass": true,
+    "tests": 4,
+    "assertions": 7,
+    "output": "PHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/encrypted-cast-at-rest--laravel-13--3497/phpunit.xml\n....                                                                4 / 4 (100%)\nTime: 00:00.226, Memory: 46.50 MB\n\u001b[30;42mOK (4 tests, 7 assertions)\u001b[0m"
+  },
+  "patch": "diff --git a/app/Models/Customer.php b/app/Models/Customer.php\nindex 54fe9b8..db193eb 100755\n--- a/app/Models/Customer.php\n+++ b/app/Models/Customer.php\n@@ -7,4 +7,11 @@ use Illuminate\\Database\\Eloquent\\Model;\n class Customer extends Model\n {\n     protected $fillable = ['name', 'tax_id'];\n+\n+    protected function casts(): array\n+    {\n+        return [\n+            'tax_id' => 'encrypted',\n+        ];\n+    }\n }\n",
+  "run": 1
+}

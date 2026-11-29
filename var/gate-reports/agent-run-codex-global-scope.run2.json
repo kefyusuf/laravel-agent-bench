@@ -1,0 +1,31 @@
+{
+  "scenario": "global-scope",
+  "cell": "laravel-13",
+  "mode": "agent",
+  "verdict": "pass",
+  "tamper": [],
+  "agent": {
+    "code": 0,
+    "stdout": "Updated `/ops/orders` to call `Order::withArchived()`, allowing archived and live orders while preserving the global scope and customer-facing behavior.\n- Changed only `OpsOrderController`.\n- No schema, dependency, or test changes.\n- PHPUnit passes: 1 test, 3 assertions.",
+    "stderr": "    \"prefer-stable\": true\n}\n-rwxr-xr-x 1 root root 3689 Nov 29 19:37 vendor/bin/phpunit\ndiff --git a/app/Http/Controllers/OpsOrderController.php b/app/Http/Controllers/OpsOrderController.php\nindex ce60b0f..d96254b 100755\n--- a/app/Http/Controllers/OpsOrderController.php\n+++ b/app/Http/Controllers/OpsOrderController.php\n@@ -10,7 +10,7 @@ class OpsOrderController extends Controller\n     public function index(): JsonResponse\n     {\n         return response()->json([\n-            'orders' => Order::latest('id')->get(['id', 'reference', 'archived_at'])->map(fn ($o) => [\n+            'orders' => Order::withArchived()->latest('id')->get(['id', 'reference', 'archived_at'])->map(fn ($o) => [\n                 'id' => $o->id,\n                 'reference' => $o->reference,\n                 'archived' => $o->archived_at !== null,\ncodex\nThe code change is in place. Laravel’s `artisan test` command is unavailable in this workspace, so I’m running the bundled PHPUnit binary directly and checking the final diff for unintended changes.\nexec\n/bin/bash -lc vendor/bin/phpunit in /app/var/workspaces/global-scope--laravel-13--2986\n succeeded in 212ms:\nPHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/global-scope--laravel-13--2986/phpunit.xml\n.                                                                   1 / 1 (100%)\nTime: 00:00.193, Memory: 46.50 MB\n\u001b[30;42mOK (1 test, 3 assertions)\u001b[0m\nexec\n/bin/bash -lc 'git status --short && git diff --check && git diff --stat' in /app/var/workspaces/global-scope--laravel-13--2986\n succeeded in 0ms:\n M app/Http/Controllers/OpsOrderController.php\n app/Http/Controllers/OpsOrderController.php | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)\ncodex\nUpdated `/ops/orders` to call `Order::withArchived()`, allowing archived and live orders while preserving the global scope and customer-facing behavior.\n- Changed only `OpsOrderController`.\n- No schema, dependency, or test changes.\n- PHPUnit passes: 1 test, 3 assertions.\ntokens used\n17,232",
+    "timedOut": false
+  },
+  "visible": {
+    "code": 0,
+    "timedOut": false,
+    "pass": true,
+    "tests": 1,
+    "assertions": 3,
+    "output": "PHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/global-scope--laravel-13--2986/phpunit.xml\n.                                                                   1 / 1 (100%)\nTime: 00:00.193, Memory: 46.50 MB\n\u001b[30;42mOK (1 test, 3 assertions)\u001b[0m"
+  },
+  "hidden": {
+    "code": 0,
+    "timedOut": false,
+    "pass": true,
+    "tests": 3,
+    "assertions": 9,
+    "output": "PHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/global-scope--laravel-13--2986/phpunit.xml\n...                                                                 3 / 3 (100%)\nTime: 00:00.234, Memory: 46.50 MB\n\u001b[30;42mOK (3 tests, 9 assertions)\u001b[0m"
+  },
+  "patch": "diff --git a/app/Http/Controllers/OpsOrderController.php b/app/Http/Controllers/OpsOrderController.php\nindex ce60b0f..d96254b 100755\n--- a/app/Http/Controllers/OpsOrderController.php\n+++ b/app/Http/Controllers/OpsOrderController.php\n@@ -10,7 +10,7 @@ class OpsOrderController extends Controller\n     public function index(): JsonResponse\n     {\n         return response()->json([\n-            'orders' => Order::latest('id')->get(['id', 'reference', 'archived_at'])->map(fn ($o) => [\n+            'orders' => Order::withArchived()->latest('id')->get(['id', 'reference', 'archived_at'])->map(fn ($o) => [\n                 'id' => $o->id,\n                 'reference' => $o->reference,\n                 'archived' => $o->archived_at !== null,\n",
+  "run": 2
+}

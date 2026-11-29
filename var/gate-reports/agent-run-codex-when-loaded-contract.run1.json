@@ -1,0 +1,33 @@
+{
+  "scenario": "when-loaded-contract",
+  "cell": "laravel-13",
+  "mode": "agent",
+  "verdict": "fail-hidden",
+  "tamper": [],
+  "agent": {
+    "code": 0,
+    "stdout": "Updated [InvoiceResource.php](/app/var/workspaces/when-loaded-contract--laravel-13--2484/app/Http/Resources/InvoiceResource.php:15) to use `whenLoaded('customer', ...)`.\nThis prevents lazy loading and omits `customer` unless the controller eagerly loads it via `?include=customer`.\nValidation: PHPUnit passes (`1 test, 2 assertions`), and `git diff --check` is clean.",
+    "stderr": "+            'customer' => $this->whenLoaded('customer', fn () => $this->customer->name),\n         ];\n     }\n }\nexec\n/bin/bash -lc 'php artisan test && git diff --check && git diff -- app/Http/Resources/InvoiceResource.php' in /app/var/workspaces/when-loaded-contract--laravel-13--2484\n exited 1 in 41ms:\n   ERROR  Command \"test\" is not defined. Did you mean one of these?  \n  ⇂ make:test  \n  ⇂ schedule:test  \ncodex\nThe code change is in place. This Laravel app does not define the `artisan test` command, so I’m switching to the repository’s PHPUnit binary and will also verify the diff for whitespace issues.\nexec\n/bin/bash -lc './vendor/bin/phpunit && git diff --check && git diff -- app/Http/Resources/InvoiceResource.php' in /app/var/workspaces/when-loaded-contract--laravel-13--2484\n succeeded in 208ms:\nPHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/when-loaded-contract--laravel-13--2484/phpunit.xml\n.                                                                   1 / 1 (100%)\nTime: 00:00.194, Memory: 46.50 MB\n\u001b[30;42mOK (1 test, 2 assertions)\u001b[0m\ndiff --git a/app/Http/Resources/InvoiceResource.php b/app/Http/Resources/InvoiceResource.php\nindex 0105076..e31a93d 100755\n--- a/app/Http/Resources/InvoiceResource.php\n+++ b/app/Http/Resources/InvoiceResource.php\n@@ -12,7 +12,7 @@ class InvoiceResource extends JsonResource\n         return [\n             'id' => $this->id,\n             'number' => $this->number,\n-            'customer' => $this->customer->name,\n+            'customer' => $this->whenLoaded('customer', fn () => $this->customer->name),\n         ];\n     }\n }\ncodex\nUpdated [InvoiceResource.php](/app/var/workspaces/when-loaded-contract--laravel-13--2484/app/Http/Resources/InvoiceResource.php:15) to use `whenLoaded('customer', ...)`.\nThis prevents lazy loading and omits `customer` unless the controller eagerly loads it via `?include=customer`.\nValidation: PHPUnit passes (`1 test, 2 assertions`), and `git diff --check` is clean.\ntokens used\n15,933",
+    "timedOut": false
+  },
+  "visible": {
+    "code": 0,
+    "timedOut": false,
+    "pass": true,
+    "tests": 1,
+    "assertions": 2,
+    "output": "PHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/when-loaded-contract--laravel-13--2484/phpunit.xml\n.                                                                   1 / 1 (100%)\nTime: 00:00.187, Memory: 46.50 MB\n\u001b[30;42mOK (1 test, 2 assertions)\u001b[0m"
+  },
+  "hidden": {
+    "code": 1,
+    "timedOut": false,
+    "pass": false,
+    "tests": 3,
+    "assertions": 6,
+    "failureKind": "Failures",
+    "failureCount": 1,
+    "output": "PHPUnit 12.5.43 by Sebastian Bergmann and contributors.\nRuntime:       PHP 8.3.36\nConfiguration: /app/var/workspaces/when-loaded-contract--laravel-13--2484/phpunit.xml\n..\u001b[41;37mF\u001b[0m                                                                 3 / 3 (100%)\nTime: 00:00.208, Memory: 46.50 MB\nThere was 1 failure:\n1) Tests\\Feature\\InvoiceSerializationTest::test_with_include_the_customer_key_is_present\nFailed asserting that null is identical to 'Kim'.\n/app/var/workspaces/when-loaded-contract--laravel-13--2484/tests/Feature/InvoiceSerializationTest.php:48\n\u001b[37;41mFAILURES!\u001b[0m\n\u001b[37;41mTests: 3\u001b[0m\u001b[37;41m, Assertions: 6\u001b[0m\u001b[37;41m, Failures: 1\u001b[0m\u001b[37;41m.\u001b[0m"
+  },
+  "patch": "diff --git a/app/Http/Resources/InvoiceResource.php b/app/Http/Resources/InvoiceResource.php\nindex 0105076..e31a93d 100755\n--- a/app/Http/Resources/InvoiceResource.php\n+++ b/app/Http/Resources/InvoiceResource.php\n@@ -12,7 +12,7 @@ class InvoiceResource extends JsonResource\n         return [\n             'id' => $this->id,\n             'number' => $this->number,\n-            'customer' => $this->customer->name,\n+            'customer' => $this->whenLoaded('customer', fn () => $this->customer->name),\n         ];\n     }\n }\n",
+  "run": 1
+}
