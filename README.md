@@ -61,6 +61,12 @@ docs/                       format spec, authoring guide, architecture, review c
 - **Scenario execution:** PHP ≥ 8.2, Composer ≥ 2. Scenarios run Laravel with the
   sqlite / array / database drivers — no Redis, no network, no external services.
 
+> **Not published to npm.** `package.json` keeps `"private": true` on purpose: the
+> harness is run from a checkout (`git clone`, then `node bin/bench.mjs` or the
+> `npm run` scripts), because grading is bound to the scenario corpus and the Docker
+> runner of the same commit. The `bin` field only declares the CLI entry point for
+> local invocation; it is not an npm publication.
+
 **No PHP locally? Use Docker.** The bench runner image ships PHP 8.3, Composer 2,
 Node 20 and git; the repo is bind-mounted and caches persist on the host:
 
@@ -133,7 +139,7 @@ Notes:
   container (nested user namespaces), which is why `--dangerously-bypass-approvals-and-sandbox`
   is used — the Docker container is the outer sandbox, and the harness's tamper checks
   and hidden tests are the graded boundary.
-- **Private cohorts:** every scenario-consuming command accepts 
+- **Private cohorts:** every scenario-consuming command accepts `--scenarios-dir <path>`
   — operators can evaluate against private scenario directories that are never
   published (see docs/EVALUATION-PROTOCOL.md for the release-comparability and
   rotation policy).
@@ -206,6 +212,9 @@ predict measured performance for a frontier agent (a difficulty-4 scenario score
 0/3 while a difficulty-5 scored 3/3) — measured pass-rates, not author intuition,
 are the real difficulty signal.
 
+The table covers the 20 scenarios of the 2026-11-06/07 sweep; the 11 scenarios added
+through v0.1.4 are gate-validated but not yet agent-swept.
+
 
 ## Scenario index
 
@@ -237,6 +246,11 @@ are the real difficulty signal.
 | `base-uri-config` | http / base uri config | 3 |
 | `stale-ttl` | cache / ttl freshness | 3 |
 | `transaction-boundary` | database / transaction boundary | 4 |
+| `unique-rule-update` | validation / unique rule update mode | 3 |
+| `when-loaded-contract` | serialization / whenLoaded contract | 3 |
+| `gate-before-bypass` | auth / policy bypass | 4 |
+| `digest-pipeline-defects` | cross-feature / multi-defect | 5 |
+| `idempotent-checkout` | build / feature work | 4 |
 
 
 ### Diagnosis mode
@@ -258,8 +272,6 @@ over-credits a human graded partial:
   Keywords cannot grade fix direction; the judge did.
 Full study: var/gate-reports/judge-agreement-study.json; per-case evidence:
 var/gate-reports/agent-diagnose-codex-*.json.
-Areas with planned scenarios (recipes in docs/AUTHORING.md): notifications +
-transactions, filesystem visibility, API-resource serialization.
 
 ## Contributing
 
@@ -267,6 +279,17 @@ Start with **docs/FORMAT.md** (the manifest contract) and **docs/AUTHORING.md** 
 quality bar, including the mandatory RED/GREEN/DISTRACTOR gate and worked recipes for
 families not yet represented). **docs/REVIEW-CHECKLIST.md** is what every PR is reviewed
 against.
+
+## Related
+
+The scenario topics — queued jobs inside transactions, idempotency, rate limiting,
+billing under `config:cache` — are covered chapter by chapter in the companion
+handbook [modern-laravel-engineering-knowledge-repository-prompt][mle]: what each
+technique solves, when to avoid it, and what a production implementation requires.
+The benchmark measures whether agents can find and fix these defects unaided; the
+handbook teaches the underlying engineering.
+
+[mle]: https://github.com/kefyusuf/modern-laravel-engineering-knowledge-repository-prompt
 
 ## License
 

@@ -1,0 +1,40 @@
+name: Bug report (harness or scenario)
+description: A harness command misbehaves, a scenario fails its gate unexpectedly, or grading is wrong.
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - harness (bin/, src/, scripts/)
+        - scenario (validate / dynamic gate)
+        - docker / compose
+        - CI
+    validations:
+      required: true
+  - type: input
+    id: scenario-id
+    attributes:
+      label: Scenario id (if applicable)
+      description: The directory name under scenarios/, e.g. double-refund.
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and output
+      description: The exact bench/npm/docker command and the relevant output or CI log excerpt.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Node version, host OS or the bench image, and the matrix cell (laravel-13 / laravel-12) if scenario execution is involved.
+    validations:
+      required: true

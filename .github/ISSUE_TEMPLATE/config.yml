@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Scenario authoring question
+    url: https://github.com/kefyusuf/laravel-agent-bench/blob/main/docs/AUTHORING.md
+    about: Determinism rules, the RED/GREEN/DISTRACTOR gate, and worked recipes per family — most authoring questions are answered here.
+  - name: Format / manifest contract
+    url: https://github.com/kefyusuf/laravel-agent-bench/blob/main/docs/FORMAT.md
+    about: The normative scenario.json schema and directory layout.

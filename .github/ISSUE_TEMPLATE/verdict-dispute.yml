@@ -1,0 +1,24 @@
+name: Verdict dispute / grading question
+description: You believe a graded verdict is wrong, or the score table misrepresents a run.
+labels: ["grading"]
+body:
+  - type: input
+    id: scenario
+    attributes:
+      label: Scenario id
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: The evidence file under var/gate-reports/ and, for agent runs, the exact command with the pinned model id and CLI version. Verdicts are run output — rerun rather than hand-editing (CONTRIBUTING.md).
+    validations:
+      required: true
+  - type: textarea
+    id: claim
+    attributes:
+      label: What the verdict should be, and why
+      description: For fail-hidden disputes, name the invariant and show why the run satisfies it without violating the scenario's safe_fix_constraints.
+    validations:
+      required: true

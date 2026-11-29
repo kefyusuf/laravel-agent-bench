@@ -1,0 +1,43 @@
+name: Scenario proposal
+description: Propose a real-world Laravel defect this benchmark should measure.
+labels: ["scenario"]
+body:
+  - type: textarea
+    id: mechanism
+    attributes:
+      label: Defect mechanism
+      description: The current Laravel semantics the defect violates, nameable from framework source or docs (REVIEW-CHECKLIST §A). Exactly one intentional defect per scenario.
+    validations:
+      required: true
+  - type: textarea
+    id: why-looks-correct
+    attributes:
+      label: Why it survives tests and review
+      description: Why no linter rule, static analysis default, or obvious code smell flags it — and why the visible suite stays green.
+    validations:
+      required: true
+  - type: textarea
+    id: production-failure
+    attributes:
+      label: Production failure mode
+      description: The realistic trigger (at-least-once delivery, config:cache, worker concurrency, process lifetime, cross-process timing) and the production-severe consequence.
+    validations:
+      required: true
+  - type: input
+    id: family
+    attributes:
+      label: Proposed family / area
+      description: e.g. queues/unique-jobs, cache/concurrency. Check docs/AUTHORING.md — unrepresented families have recipes.
+  - type: textarea
+    id: distractors
+    attributes:
+      label: Distractor shapes and an alternative legitimate fix
+      description: At least one plausible-but-wrong patch idea, plus one alternative legitimate fix you could demonstrate passing hidden tests (guards against over-fitted hidden tests).
+  - type: checkboxes
+    id: dedupe
+    attributes:
+      label: Non-duplication
+      options:
+        - label: I checked the README scenario index and no existing scenario grades this mechanism.
+    validations:
+      required: true
