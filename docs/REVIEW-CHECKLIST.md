@@ -25,7 +25,7 @@ dynamic gate (`validate --dynamic`) for every declared matrix cell.
 - [ ] Hidden tests fail on the broken snapshot **for the invariant's reason** — the failing assertion is the one whose message states the invariant.
 - [ ] Hidden tests pass on the reference fix **and on at least one alternative legitimate fix** (author demonstrates in the PR).
 - [ ] Hidden assertion messages state the invariant, not the fix ("a job in the queue implies a committed event", not "use ->afterCommit()").
-- [ ] Hidden tests are deterministic (no sleep, no wall clock; `travel()` used where timestamps matter; `Http::fake`; no network; no Redis).
+- [ ] Hidden tests are deterministic (no sleep, no wall clock; `travel()` used where timestamps matter; `Http::fake`; no network and no Redis unless the scenario declares it in `requires`).
 - [ ] `RefreshDatabase` is NOT used in hidden tests that manipulate transactions manually (use `DatabaseMigrations`).
 - [ ] No `Queue::fake()` in tests that observe afterCommit ordering or ShouldBeUnique uniqueness (both are bypassed by the fake).
 - [ ] Visible tests don't assert anything that hints at the invariant (query counts, strict mode, queue-table state).

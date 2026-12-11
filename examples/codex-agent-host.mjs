@@ -13,9 +13,10 @@
  *   # 2. run the agent and capture its patch (host):
  *   node examples/codex-agent-host.mjs agentws/<id>
  *
- *   # 3. grade the patch through the full pipeline (container):
+ *   # 3. grade the patch through the full pipeline (container; the patch sits next to
+ *   #    the workspace on the bind mount, not under var/, which is a named volume):
  *   docker compose run --rm bench node bin/bench.mjs run \
- *       --scenario <id> --patch var/agentws/<id>.patch
+ *       --scenario <id> --patch /app/agentws/<id>.patch
  *
  * Usage: node examples/codex-agent-host.mjs <workspace-dir> [extra codex args...]
  * The workspace must exist, be a git repo (materialize guarantees both) and
