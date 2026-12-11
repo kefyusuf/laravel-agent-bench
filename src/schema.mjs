@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { SERVICES } from './preflight.mjs';
 
 /**
  * Pragmatic validation of a parsed scenario.json, mirroring schema/scenario.schema.json.
@@ -66,9 +67,11 @@ export function validateScenarioDocument(doc, { dirName, knownCells }) {
     }
   }
   if (doc.requires !== undefined) {
-    const ok = ['sqlite', 'mysql', 'postgres', 'redis', 'redis-cluster', 'network'];
-    req(Array.isArray(doc.requires) && doc.requires.every((r) => ok.includes(r)),
-      `"requires" entries must be one of ${ok.join(', ')}`);
+    // Every value here has a service check in src/preflight.mjs; there is no other list.
+    const known = Object.keys(SERVICES);
+    const unknown = Array.isArray(doc.requires) ? doc.requires.filter((r) => !known.includes(r)) : null;
+    req(unknown !== null && unknown.length === 0,
+      `"requires" entries must be one of ${known.join(', ')}${unknown?.length ? `; not recognised: ${unknown.join(', ')}` : ''}`);
   }
 
   const strMin = (v, name, min) => req(typeof v === 'string' && v.length >= min, `"${name}" must be a string of at least ${min} chars`);

@@ -118,7 +118,32 @@ node bin/bench.mjs run --scenario webhook-payout-idempotency --patch fix.patch
 
 Verdicts: `pass` · `fail-visible` · `fail-hidden` · `no-change` · `tampered` (modified
 `tests/`, `phpunit.xml`, `composer.json`, `bootstrap/`, `vendor/`) · `agent-timeout` ·
-`error` (ungradeable run, e.g. no parsed test summary) · `patch-not-applicable`.
+`error` (nothing was graded: a service the scenario requires is missing, or no parsed test
+summary) · `patch-not-applicable`.
+
+## Services a scenario can require
+
+Most scenarios need nothing beyond PHP: sqlite in memory, the `array` cache and session
+drivers. Two declare a service in `requires`: `reservation-race` (`redis`) and
+`redis-cluster-crossslot` (`redis-cluster`). Before anything is graded, `bench run`,
+`bench run-all` and `bench validate --dynamic` check every declared service with the same
+PHP that runs the tests. A failed check ends the run as `error` with the reason, so it is
+never counted as a failed fix, and the agent is not started. The dynamic gate reports the
+check as its first step, `preflight`.
+
+| `requires` | Checked before grading | Start it with compose | Outside compose |
+| --- | --- | --- | --- |
+| `redis` | the `redis` PHP extension; `PING` answered on `REDIS_RACE_HOST` (default `redis:6379`) | `docker compose --profile redis up -d --wait redis` | `REDIS_RACE_HOST=127.0.0.1:16382` |
+| `redis-cluster` | the `redis` PHP extension; every seed in `REDIS_SEEDS` (default `redis-1:6379,redis-2:6379,redis-3:6379`) reports `cluster_state:ok` | `docker compose --profile redis-cluster up -d --wait redis-1 redis-2 redis-3 redis-cluster-init` | `REDIS_SEEDS=127.0.0.1:16379,127.0.0.1:16380,127.0.0.1:16381` |
+| `mysql` | the `pdo_mysql` PHP extension | not provided; no scenario uses it | |
+| `postgres` | the `pdo_pgsql` PHP extension | not provided; no scenario uses it | |
+| `sqlite` | the `pdo_sqlite` PHP extension | nothing to start | |
+| `network` | nothing: scenarios in this repository must not need it | | |
+
+A `requires` value that is not in this table is rejected by `bench validate`. The checks
+send no credentials: against a Redis that asks for a password, `redis` reports the
+server's answer to `PING` instead of `+PONG`. For `mysql` and `postgres` only the extension
+is checked; where the server runs is left to the first scenario that needs one.
 
 ## Running agents
 
