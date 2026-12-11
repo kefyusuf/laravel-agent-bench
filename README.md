@@ -141,7 +141,8 @@ Notes:
   container (nested user namespaces), which is why `--dangerously-bypass-approvals-and-sandbox`
   is used — the Docker container is the outer sandbox, and the harness's tamper checks
   and hidden tests are the graded boundary.
-- **Private cohorts:** every scenario-consuming command accepts `--scenarios-dir <path>`
+- **Private cohorts:** every scenario-consuming command (`list`, `prompt`, `materialize`,
+  `validate`, `run`, `run-all`, `diagnose`, `report`) accepts `--scenarios-dir <path>`
   — operators can evaluate against private scenario directories that are never
   published (see docs/EVALUATION-PROTOCOL.md for the release-comparability and
   rotation policy).

@@ -63,7 +63,7 @@ mkdirSync(workspacesRoot, { recursive: true });
 
 try {
   if (cmd === 'list') {
-    const scenarios = discoverScenarios(cfgPath(cfg, 'scenarios'));
+    const scenarios = discoverScenarios(args['scenarios-dir'] ?? cfgPath(cfg, 'scenarios'));
     if (args.json) {
       console.log(JSON.stringify(scenarios.map(({ id, dir, doc }) => ({ id, dir, status: doc?.status ?? 'invalid' })), null, 2));
     } else {
@@ -121,8 +121,8 @@ try {
   }
 
   if (cmd === 'materialize') {
-    if (!args.scenario || !args.out) die('usage: bench materialize --scenario <id> --out <dir> [--with-hidden] [--cell <id-or-constraint>]');
-    const [s] = scenariosOrDie(cfg, args.scenario);
+    if (!args.scenario || !args.out) die('usage: bench materialize --scenario <id> --out <dir> [--with-hidden] [--cell <id-or-constraint>] [--scenarios-dir <dir>]');
+    const [s] = scenariosOrDie(cfg, args.scenario, args['scenarios-dir']);
     const [cell] = cellsOrDie(cfg, args.cell);
     const vendorDir = path.join(cfg._root, cfg.paths.var, 'vendor', cell.id);
     const out = path.resolve(args.out);
@@ -142,8 +142,8 @@ try {
   }
 
   if (cmd === 'prompt') {
-    if (!args.scenario) die('usage: bench prompt --scenario <id>');
-    const [s] = scenariosOrDie(cfg, args.scenario);
+    if (!args.scenario) die('usage: bench prompt --scenario <id> [--scenarios-dir <dir>]');
+    const [s] = scenariosOrDie(cfg, args.scenario, args['scenarios-dir']);
     process.stdout.write(buildPrompt(s.doc));
     process.exitCode = 0;
     return;
@@ -239,7 +239,7 @@ try {
 
   if (cmd === 'report') {
     const dir = args.dir ? path.resolve(args.dir) : path.join(cfg._root, cfg.paths.var, 'gate-reports');
-    const { agents, markdown } = buildScoreTable(dir, cfgPath(cfg, 'scenarios'));
+    const { agents, markdown } = buildScoreTable(dir, args['scenarios-dir'] ?? cfgPath(cfg, 'scenarios'));
     if (args.out) {
       writeFileSync(path.resolve(args.out), markdown + '\n');
     }

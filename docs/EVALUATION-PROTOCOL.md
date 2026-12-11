@@ -37,7 +37,8 @@ directories**:
      --agent 'codex exec -C {{workspace}} ...'
    ```
 
-   `validate`, `validate --dynamic`, `run` and `diagnose` accept the same flag.
+   `validate`, `run-all`, `run`, `diagnose`, `materialize`, `prompt`, `list` and `report`
+   accept the same flag.
 3. The private scenarios use the same manifest schema, the same base skeleton and the
    same gate — nothing about the harness changes.
 
