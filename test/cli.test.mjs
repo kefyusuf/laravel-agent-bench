@@ -135,3 +135,83 @@ test('report --scenarios-dir reads difficulty from the private cohort', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('bench --version prints the package version', () => {
+  const res = runCli(['--version']);
+  assert.equal(res.status, 0, res.stderr);
+  const pkg = JSON.parse(readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
+  assert.equal(res.stdout.trim(), pkg.version);
+});
+
+const COMMANDS = ['list', 'validate', 'materialize', 'prompt', 'run', 'run-all', 'diagnose', 'report', 'vendor:prepare'];
+const FLAGS = ['--json', '--out', '--dynamic', '--keep', '--with-hidden', '--scenario', '--cell', '--scenarios-dir', '--agent', '--judge', '--patch', '--runs', '--model', '--quiet', '--dir'];
+
+test('bench --help and bench help print the usage of every command', () => {
+  for (const argv of [['--help'], ['help']]) {
+    const res = runCli(argv);
+    assert.equal(res.status, 0, res.stderr);
+    const listed = [...res.stdout.matchAll(/^ {2}bench (\S+)/gm)].map((m) => m[1]);
+    assert.deepEqual(listed, COMMANDS);
+    for (const flag of FLAGS) assert.ok(res.stdout.includes(flag), `${flag} is missing from the usage`);
+  }
+});
+
+test('an unknown or missing command exits 2 and lists every command', () => {
+  for (const argv of [[], ['bogus']]) {
+    const res = runCli(argv);
+    assert.equal(res.status, 2);
+    for (const cmd of COMMANDS) assert.ok(res.stderr.includes(`bench ${cmd} `), `bench ${cmd} is missing from: ${res.stderr}`);
+  }
+});
+
+test('--flag=value is accepted', () => {
+  const res = runCli(['validate', '--scenario=rate-limiter-missing-key', '--json']);
+  assert.equal(res.status, 0, res.stderr);
+  assert.deepEqual(JSON.parse(res.stdout).map((r) => r.scenario), ['rate-limiter-missing-key']);
+});
+
+test('an unknown flag, a stray positional or a missing value exits 2 with the usage', () => {
+  for (const argv of [['list', '--bogus', '1'], ['list', 'extra'], ['prompt', '--scenario']]) {
+    const res = runCli(argv);
+    assert.equal(res.status, 2, `bench ${argv.join(' ')} should exit 2`);
+    assert.ok(res.stderr.includes(`bench ${argv[0]}`), res.stderr);
+  }
+});
+
+test('bench <command> --help prints the usage of that command', () => {
+  const res = runCli(['run', '--help']);
+  assert.equal(res.status, 0, res.stderr);
+  assert.ok(res.stdout.trim().startsWith('usage: bench run --scenario <id>'), res.stdout);
+});
+
+test('an agent command with a mistyped placeholder is rejected before anything is graded', () => {
+  const cases = [
+    { argv: ['run', '--scenario', 'rate-limiter-missing-key', '--agent', 'echo wrong {{workdir}}'], missing: ['{{workspace}}', '{{prompt}}'] },
+    { argv: ['run-all', '--scenario', 'rate-limiter-missing-key', '--agent', 'true {{workspace}}'], missing: ['{{prompt}}'] },
+    { argv: ['diagnose', '--scenario', 'rate-limiter-missing-key', '--agent', 'true {{workspace}} {{prompt}}', '--judge', 'echo judge'], missing: ['{{prompt}}'] },
+  ];
+  for (const { argv, missing } of cases) {
+    const res = runCli(argv);
+    assert.equal(res.status, 2, `bench ${argv[0]}: expected exit 2, got ${res.status} (${res.stdout.trim()})`);
+    for (const p of missing) assert.ok(res.stderr.includes(p), `${p} not named in: ${res.stderr}`);
+    assert.equal(res.stdout, '', 'nothing must be graded or printed');
+  }
+});
+
+test('read-only commands do not create the var directory', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'bench-cli-'));
+  try {
+    // a checkout of the harness alone: help, list and report need no scenarios or stubs
+    for (const rel of ['bin', 'src', 'bench.json', 'package.json']) {
+      cpSync(path.join(repoRoot, rel), path.join(dir, rel), { recursive: true });
+    }
+    const nowhere = path.join(dir, 'does-not-exist');
+    for (const argv of [['--help'], ['list', '--scenarios-dir', nowhere], ['report', '--dir', nowhere, '--quiet']]) {
+      const res = spawnSync(process.execPath, [path.join(dir, 'bin', 'bench.mjs'), ...argv], { cwd: dir, encoding: 'utf8' });
+      assert.equal(res.status, 0, res.stderr);
+    }
+    assert.ok(!existsSync(path.join(dir, 'var')), 'a read-only command created var/');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
