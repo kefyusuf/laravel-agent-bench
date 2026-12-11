@@ -2,7 +2,7 @@ import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { materializeWorkspace, tamperCheck, extractPatch, applyPatch, readManifest } from '../src/materialize.mjs';
+import { materializeWorkspace, tamperCheck, extractPatch, applyPatch, readManifest, renderComposerJson } from '../src/materialize.mjs';
 import { makeFixture } from './helpers.fixture.mjs';
 
 let fx;
@@ -72,4 +72,20 @@ test('manifest round-trips', () => {
   materializeWorkspace({ baseDir: fx.baseDir, scenarioDir: fx.scenDir, cell: fx.cell, outDir: ws, withHidden: false, vendorDir: null });
   const m = readManifest(ws);
   assert.ok(m.protectedPaths.includes('phpunit.xml') || m.protectedPaths.includes('composer.json'));
+});
+
+test('composer.json pins the PHP version a cell is locked for, when the cell names one', () => {
+  const cell = { laravel: '^12.0', phpunit: '^11.5', php: '^8.2' };
+  // without phpPlatform the template is returned with its tokens replaced, as before
+  assert.equal(renderComposerJson(fx.baseDir, cell), '{"laravel":"^12.0","phpunit":"^11.5","php":"^8.2"}');
+
+  const pinned = renderComposerJson(fx.baseDir, { ...cell, phpPlatform: '8.2.0' });
+  assert.deepEqual(JSON.parse(pinned), {
+    laravel: '^12.0',
+    phpunit: '^11.5',
+    php: '^8.2',
+    config: { platform: { php: '8.2.0' } },
+  });
+  // rendered the same way every time: the lock is compared with it byte for byte
+  assert.equal(renderComposerJson(fx.baseDir, { ...cell, phpPlatform: '8.2.0' }), pinned);
 });

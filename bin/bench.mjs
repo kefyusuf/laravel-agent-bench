@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-import { existsSync, cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { parseArgs as nodeParseArgs } from 'node:util';
 import { loadConfig, cfgPath } from '../src/config.mjs';
 import { discoverScenarios } from '../src/scenarios.mjs';
@@ -12,6 +11,7 @@ import { runGrade } from '../src/grade.mjs';
 import { runAll } from '../src/run-all.mjs';
 import { runDiagnose } from '../src/diagnose.mjs';
 import { buildScoreTable } from '../src/report.mjs';
+import { lockCell, prepareVendor } from '../src/vendor.mjs';
 
 /** Usage line per command: the single source for help output and usage errors. */
 const USAGE = {
@@ -23,6 +23,7 @@ const USAGE = {
   'run-all': 'bench run-all --agent "<cmd with {{workspace}} {{prompt}}>" [--cell <id-or-constraint>] [--out <dir>] [--scenario <id>] [--runs N] [--model <id>] [--json] [--keep] [--scenarios-dir <dir>]',
   diagnose: 'bench diagnose --scenario <id> --agent "<cmd with {{workspace}} {{prompt}}>" [--judge "<cmd with {{prompt}}>"] [--cell <id-or-constraint>] [--keep] [--json] [--out <file>] [--scenarios-dir <dir>]',
   report: 'bench report [--dir <dir>] [--out <file>] [--quiet] [--scenarios-dir <dir>]',
+  'vendor:lock': 'bench vendor:lock [--cell <id-or-constraint>]',
   'vendor:prepare': 'bench vendor:prepare [--cell <id-or-constraint>]',
 };
 
@@ -81,6 +82,10 @@ function cellsOrDie(cfg, idOrConstraint = null) {
   const cells = cfg.matrix.filter((c) => c.id === idOrConstraint || c.laravel === idOrConstraint);
   if (cells.length === 0) die(`no matrix cell matching "${idOrConstraint}" (see bench.json)`);
   return cells;
+}
+
+function formatVersions(versions, missing = 'not installed') {
+  return Object.entries(versions).map(([name, version]) => `${name} ${version ?? missing}`).join(', ');
 }
 
 /**
@@ -313,38 +318,20 @@ try {
     return;
   }
 
-  if (cmd === 'vendor:prepare') {
-    const cells = cellsOrDie(cfg, args.cell);
-    for (const cell of cells) {
-      const scratch = path.join(cfg._root, cfg.paths.var, 'scratch', cell.id);
+  if (cmd === 'vendor:lock' || cmd === 'vendor:prepare') {
+    const prepare = cmd === 'vendor:prepare';
+    for (const cell of cellsOrDie(cfg, args.cell)) {
       try {
-        materializeWorkspace({
-          baseDir: path.join(cfg._root, cfg.paths.base),
-          scenarioDir: null,
-          cell,
-          outDir: scratch,
-          withHidden: false,
-          vendorDir: null,
-          protectedPaths: cfg.grader?.protectedPaths,
-        });
-        const composerBin = process.env.BENCH_COMPOSER || 'composer';
-        const res = spawnSync(`${composerBin} install --no-interaction --prefer-dist --no-progress`, {
-          cwd: scratch,
-          shell: true,
-          encoding: 'utf8',
-          maxBuffer: 64 * 1024 * 1024,
-        });
-        if (res.status !== 0) {
-          console.error(`bench: composer install failed for ${cell.id}:\n${(res.stderr || res.stdout || '').slice(-2000)}`);
-          process.exitCode = 1;
-          return;
+        if (prepare) {
+          const { vendorDir, versions } = prepareVendor({ cfg, cell });
+          console.log(`vendor cache ready: ${vendorDir} (${formatVersions(versions)})`);
+        } else {
+          console.log(`locked ${cell.id}: ${formatVersions(lockCell({ cfg, cell }), 'not locked')}`);
         }
-        const dest = path.join(cfg._root, cfg.paths.var, 'vendor', cell.id);
-        rmSync(dest, { recursive: true, force: true });
-        cpSync(path.join(scratch, 'vendor'), dest, { recursive: true });
-        console.log(`vendor cache ready: ${dest}`);
-      } finally {
-        if (existsSync(scratch)) rmSync(scratch, { recursive: true, force: true });
+      } catch (e) {
+        console.error(`bench: ${e.message}`);
+        process.exitCode = 1;
+        return;
       }
     }
     process.exitCode = 0;

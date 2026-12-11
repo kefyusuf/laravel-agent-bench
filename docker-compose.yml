@@ -2,7 +2,8 @@ services:
   # The bench runner: structural + dynamic validation, vendor preparation, grading.
   # Usage:
   #   docker compose run --rm bench node bin/bench.mjs validate
-  #   docker compose run --rm bench node bin/bench.mjs vendor:prepare --cell laravel-13
+  #   docker compose run --rm bench node bin/bench.mjs vendor:prepare --cell laravel-13   # installs from stubs/locks/
+  #   docker compose run --rm bench node bin/bench.mjs vendor:lock                        # regenerates stubs/locks/
   #   docker compose run --rm bench node bin/bench.mjs validate --dynamic --cell laravel-13
   # The repo is bind-mounted; `var/` is shadowed by a named volume so that the
   # vendor cache and per-run workspaces live on the container filesystem —

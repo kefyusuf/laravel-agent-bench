@@ -5,6 +5,7 @@ import { validateScenarioDocument, classToWorkspacePath } from './schema.mjs';
 import { applyPatch, materializeWorkspace } from './materialize.mjs';
 import { parseSummary, runPhpunit, tail } from './phpunit.mjs';
 import { resolveVendorDir } from './grade.mjs';
+import { installedVersions } from './vendor.mjs';
 
 /**
  * Structural validation — no PHP required.
@@ -180,6 +181,10 @@ export function validateDynamic(cfg, scenario, cell, { workspacesRoot, keep = fa
     report.steps.push({ ...runResult, name, pass });
     return pass;
   };
+
+  // What the gate ran against, read from the vendor tree itself: a cache built before the
+  // lock file existed is not described by the lock it is meant to match.
+  report.dependencies = installedVersions(vendorDir);
 
   try {
     // 1. broken snapshot: visible green, hidden red
