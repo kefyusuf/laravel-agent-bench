@@ -63,4 +63,5 @@ jobs:
         with:
           name: dynamic-report-${{ matrix.cell }}-php${{ matrix.php }}
           path: dynamic-report.json
+          if-no-files-found: error
           retention-days: 14

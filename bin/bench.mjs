@@ -113,6 +113,9 @@ try {
     }
 
     if (args.json) console.log(JSON.stringify(report, null, 2));
+    if (args.out) {
+      writeFileSync(path.resolve(args.out), JSON.stringify(report, null, 2));
+    }
     process.exitCode = anyFail ? 1 : 0;
     return;
   }
