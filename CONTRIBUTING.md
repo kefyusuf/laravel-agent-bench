@@ -22,7 +22,7 @@ Read in this order before opening a PR:
 # author it under scenarios/<area>/<id>/ (see FORMAT.md), then:
 node --test test/                                # harness tests
 node bin/bench.mjs validate                      # structural (no PHP needed)
-npm run docker:vendor                            # once, builds per-cell vendor caches
+npm run docker:vendor                            # once per machine: installs each cell from its lock file
 npm run docker:gate                              # dynamic gate, both matrix cells
 ```
 
@@ -35,6 +35,23 @@ Open the PR with:
 
 A scenario lands with `status: "validated"` only after the gate has passed on every
 declared matrix cell.
+
+## Updating dependencies
+
+Nothing in a scenario workspace is resolved at install time. Each matrix cell installs
+from the lock file committed under `stubs/locks/<cell>/`, so a checkout and its release
+tag run against the same Laravel and PHPUnit releases.
+
+```bash
+docker compose run --rm bench node bin/bench.mjs vendor:lock     # or --cell <id>
+npm run docker:gate                                               # the gate on the new closure
+```
+
+Commit the whole diff under `stubs/locks/`: it is the dependency bump the PR is reviewed
+on. Name the Laravel and PHPUnit versions each cell moves between, and attach the
+dynamic-gate CI run. Do not edit a lock by hand. CI runs `vendor:prepare`, which refuses
+a cell whose lock is missing, was generated from another `composer.json`, or does not
+satisfy it.
 
 ## Submitting agent results
 

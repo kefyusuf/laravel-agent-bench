@@ -50,6 +50,7 @@ scenarios/<area>/<id>/      one defect per directory
   snapshot/                 the app code the agent receives
   hidden/                   hidden tests, injected only at grade time
   patches/                  reference solution + distractor patches
+stubs/locks/<cell>/         composer.json + composer.lock: the dependencies a cell installs from
 src/, bin/                  zero-dependency Node harness (runs scenarios; never ships to agents)
 docs/                       format spec, authoring guide, architecture, review checklist
 .github/workflows/          CI: structural + dynamic (RED/GREEN/DISTRACTOR) gates
@@ -95,7 +96,8 @@ it is reachable from the bench container as host `redis`). The
 npm test                      # harness unit tests
 node bin/bench.mjs validate   # all scenario manifests, inventories, patch applicability
 
-# 1. build the vendor cache per matrix cell (requires PHP + Composer)
+# 1. build the vendor cache per matrix cell (requires PHP + Composer); installs exactly
+#    what stubs/locks/<cell>/composer.lock pins and refuses a missing or stale lock
 node bin/bench.mjs vendor:prepare
 
 # 2. dynamic validation: the benchmark's own quality gate
@@ -121,6 +123,25 @@ node bin/bench.mjs run --scenario webhook-payout-idempotency --patch fix.patch
 Verdicts: `pass` · `fail-visible` · `fail-hidden` · `no-change` · `tampered` (modified
 `tests/`, `phpunit.xml`, `composer.json`, `bootstrap/`, `vendor/`) · `agent-timeout` ·
 `error` (ungradeable run, e.g. no parsed test summary) · `patch-not-applicable`.
+
+## Locked dependencies
+
+Each matrix cell installs from a committed lock file. `stubs/locks/<cell>/composer.json` is
+the manifest the cell renders to, and the `composer.lock` beside it is all that
+`bench vendor:prepare` installs: nothing is resolved when a vendor cache is built, so a
+checkout and its release tag run against the same Laravel and PHPUnit releases. A
+dynamic-gate report records the versions it ran against under `dependencies`.
+
+To move to newer releases:
+
+```bash
+docker compose run --rm bench node bin/bench.mjs vendor:lock     # or --cell <id>
+npm run docker:gate                                               # the gate on the new closure
+```
+
+Commit the whole diff under `stubs/locks/`: that diff is the dependency bump under
+review. Do not edit a lock by hand. `bench vendor:prepare` refuses a cell whose lock is
+missing, was generated from another `composer.json`, or does not satisfy it.
 
 ## Running agents
 
