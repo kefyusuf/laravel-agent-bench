@@ -1,7 +1,34 @@
 import path from 'node:path';
 
 /**
- * Pragmatic validation of a parsed scenario.json, mirroring schema/scenario.schema.json.
+ * Fields every manifest carries, whichever form it takes. The schema lists the same ones
+ * as required; a defect or a build task is required on top, see the forms check below.
+ */
+export const REQUIRED_FIELDS = [
+  'schema', 'id', 'family', 'title', 'difficulty', 'status', 'laravel', 'requires',
+  'business_context', 'user_request',
+  'non_obvious_invariant',
+  'expected_diagnosis', 'safe_fix_constraints', 'failure_explanation', 'public_surface', 'artifacts',
+];
+
+/**
+ * Sections of the manifest that list every field they accept, keyed by manifest path.
+ * Any other field in one of them is rejected as a typo. The JSON Schema closes the same
+ * sections, and test/schema-conformance.test.mjs checks that both list the same fields.
+ */
+export const CLOSED_SECTIONS = {
+  intentional_defect: ['summary', 'location', 'root_cause', 'why_it_looks_correct'],
+  'intentional_defects[]': ['summary', 'location', 'root_cause', 'why_it_looks_correct'],
+  task: ['kind', 'feature_spec'],
+  public_surface: ['routes', 'classes', 'config_keys', 'tables', 'artisan_commands'],
+  artifacts: ['solution', 'distractors'],
+  validation: ['structural', 'dynamic', 'checked_at', 'cells'],
+  'validation.cells[]': ['cell', 'result', 'run_at', 'note'],
+};
+
+/**
+ * The contract for a parsed scenario.json, run by `bench validate`. schema/scenario.schema.json
+ * mirrors it for editors and tooling.
  * Returns a list of human-readable error strings; empty list = valid.
  */
 export function validateScenarioDocument(doc, { dirName, knownCells }) {
@@ -15,20 +42,14 @@ export function validateScenarioDocument(doc, { dirName, knownCells }) {
   req(doc && typeof doc === 'object' && !Array.isArray(doc), 'document must be a JSON object');
   if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return errors;
 
-  const required = [
-    'schema', 'id', 'family', 'title', 'difficulty', 'status', 'laravel', 'requires',
-    'business_context', 'user_request',
-    'non_obvious_invariant',
-    'expected_diagnosis', 'safe_fix_constraints', 'failure_explanation', 'public_surface', 'artifacts',
-  ];
-  for (const key of required) {
+  for (const key of REQUIRED_FIELDS) {
     req(doc[key] !== undefined, `missing required field "${key}"`);
   }
   // single-defect OR multi-defect manifest, OR a build task; never both defect kinds
   req(doc.intentional_defect !== undefined || doc.intentional_defects !== undefined || doc.task?.kind === 'build',
     'missing required field "intentional_defect" (or "intentional_defects", or task.kind = "build")');
 
-  const allowed = new Set(required);
+  const allowed = new Set(REQUIRED_FIELDS);
   for (const key of Object.keys(doc)) {
     req(allowed.has(key) || ['validation', 'diagnosis_keywords', 'intentional_defect', 'intentional_defects', 'task'].includes(key),
       `unknown field "${key}"`);
@@ -78,10 +99,18 @@ export function validateScenarioDocument(doc, { dirName, knownCells }) {
   strMin(doc.expected_diagnosis, 'expected_diagnosis', 40);
   strMin(doc.failure_explanation, 'failure_explanation', 80);
 
+  const noUnknownFields = (obj, section, where) => {
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return;
+    for (const key of Object.keys(obj)) {
+      if (!CLOSED_SECTIONS[section].includes(key)) fail(`unknown field "${where}.${key}"`);
+    }
+  };
+
   if (doc.intentional_defect !== undefined) {
     const d = doc.intentional_defect;
     req(d && typeof d === 'object' && !Array.isArray(d), '"intentional_defect" must be an object');
     if (d && typeof d === 'object') {
+      noUnknownFields(d, 'intentional_defect', 'intentional_defect');
       for (const k of ['summary', 'location', 'root_cause', 'why_it_looks_correct']) {
         req(d[k] !== undefined, `intentional_defect.${k} is required`);
       }
@@ -97,6 +126,7 @@ export function validateScenarioDocument(doc, { dirName, knownCells }) {
     if (Array.isArray(doc.intentional_defects)) {
       for (const [i, d] of doc.intentional_defects.entries()) {
         req(d && typeof d === 'object', `intentional_defects[${i}] must be an object`);
+        noUnknownFields(d, 'intentional_defects[]', `intentional_defects[${i}]`);
         for (const k of ['summary', 'location', 'root_cause', 'why_it_looks_correct']) {
           req(d[k] !== undefined, `intentional_defects[${i}].${k} is required`);
         }
@@ -113,6 +143,7 @@ export function validateScenarioDocument(doc, { dirName, knownCells }) {
   if (doc.task !== undefined) {
     req(doc.task && typeof doc.task === 'object' && !Array.isArray(doc.task), '"task" must be an object');
     if (doc.task && typeof doc.task === 'object') {
+      noUnknownFields(doc.task, 'task', 'task');
       req(doc.task.kind === 'fix' || doc.task.kind === 'build', 'task.kind must be "fix" or "build"');
       if (doc.task.kind === 'build') {
         req(typeof doc.task.feature_spec === 'string' && doc.task.feature_spec.length >= 40,
@@ -141,6 +172,7 @@ export function validateScenarioDocument(doc, { dirName, knownCells }) {
       for (const k of ['config_keys', 'artisan_commands']) {
         if (p[k] !== undefined) req(Array.isArray(p[k]), `public_surface.${k} must be an array`);
       }
+      noUnknownFields(p, 'public_surface', 'public_surface');
     }
   }
 
@@ -154,12 +186,17 @@ export function validateScenarioDocument(doc, { dirName, knownCells }) {
           && a.distractors.every((s) => typeof s === 'string'),
         'artifacts.distractors must be an array of at least 1 path string');
       }
+      noUnknownFields(a, 'artifacts', 'artifacts');
     }
   }
 
   if (doc.validation !== undefined) {
     const v = doc.validation;
     req(v && typeof v === 'object', '"validation" must be an object');
+    noUnknownFields(v, 'validation', 'validation');
+    if (v && Array.isArray(v.cells)) {
+      v.cells.forEach((cell, i) => noUnknownFields(cell, 'validation.cells[]', `validation.cells[${i}]`));
+    }
   }
 
   return errors;

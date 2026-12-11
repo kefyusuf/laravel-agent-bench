@@ -1,7 +1,20 @@
 # Scenario format specification
 
-Version 1. Normative. The machine-checked schema lives at
-[`schema/scenario.schema.json`](../schema/scenario.schema.json).
+Version 1. The contract is the hand-written validator in
+[`src/schema.mjs`](../src/schema.mjs), run by `bench validate`. The JSON Schema at
+[`schema/scenario.schema.json`](../schema/scenario.schema.json) mirrors it for editors and
+tooling; `test/schema-conformance.test.mjs` keeps the two agreed on which fields are
+required and on which fields each section accepts.
+
+No JSON Schema engine runs in CI, because the harness has no dependencies. To check every
+manifest against the schema with one, without adding anything to the repository:
+
+```
+npx ajv-cli@5 validate --spec=draft2020 -s schema/scenario.schema.json -d "scenarios/*/*/scenario.json"
+```
+
+The schema does not list matrix cells. `laravel` entries are checked against `bench.json`
+by the validator.
 
 ## Directory layout
 

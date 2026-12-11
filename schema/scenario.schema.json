@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/laravel-agent-bench/laravel-agent-bench/main/schema/scenario.schema.json",
+  "$id": "https://raw.githubusercontent.com/kefyusuf/laravel-agent-bench/main/schema/scenario.schema.json",
   "title": "laravel-agent-bench scenario manifest",
-  "description": "Normative schema for scenarios/<family>/<id>/scenario.json. The harness validates this pragmatically; CI validates it dynamically (RED/GREEN/DISTRACTOR gate).",
+  "description": "Mirror of the scenario manifest contract for editors and tooling. The contract itself is the hand-written validator in src/schema.mjs, run by `bench validate`; CI validates scenarios dynamically (RED/GREEN/DISTRACTOR gate).",
   "type": "object",
   "required": [
     "schema",
@@ -15,13 +15,26 @@
     "requires",
     "business_context",
     "user_request",
-    "intentional_defect",
     "non_obvious_invariant",
     "expected_diagnosis",
     "safe_fix_constraints",
     "failure_explanation",
     "public_surface",
     "artifacts"
+  ],
+  "oneOf": [
+    { "required": ["intentional_defect"], "properties": { "intentional_defect": true } },
+    { "required": ["intentional_defects"], "properties": { "intentional_defects": true } },
+    {
+      "required": ["task"],
+      "properties": {
+        "task": {
+          "type": "object",
+          "properties": { "kind": { "const": "build" }, "feature_spec": true },
+          "required": ["feature_spec"]
+        }
+      }
+    }
   ],
   "additionalProperties": false,
   "properties": {
@@ -45,8 +58,8 @@
     "laravel": {
       "type": "array",
       "minItems": 1,
-      "items": { "enum": ["^12.0", "^13.0"] },
-      "description": "Matrix cells (from bench.json) this scenario is validated against. Must be a subset of currently supported cells."
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Matrix cells this scenario is validated against, as constraint strings (e.g. \"^13.0\"). Cells are defined in bench.json only; the harness checks each entry against them (src/schema.mjs), so they are not listed here."
     },
     "requires": {
       "type": "array",
@@ -181,7 +194,7 @@
           "type": ["boolean", "null"],
           "description": "Set after a passing dynamic gate run (bench validate --dynamic) for every declared matrix cell; null = never dynamically validated."
         },
-        "checked_at": { "type": ["string", "null"], "format": "date-time" },
+        "checked_at": { "type": ["string", "null"], "description": "ISO 8601 timestamp; null when the scenario has not been checked." },
         "cells": {
           "type": "array",
           "items": {
@@ -191,7 +204,11 @@
             "properties": {
               "cell": { "type": "string" },
               "result": { "type": "boolean" },
-              "run_at": { "type": "string", "format": "date-time" }
+              "run_at": { "type": "string", "description": "ISO 8601 timestamp." },
+              "note": {
+                "type": "string",
+                "description": "Free text, e.g. how many consecutive runs the result rests on."
+              }
             }
           }
         }
