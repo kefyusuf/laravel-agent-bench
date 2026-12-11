@@ -128,19 +128,23 @@ function checkPatchApplies(cfg, scenario, scratchRoot, patchPath) {
  *   + distractor i   -> visible PASS, hidden FAIL
  */
 export function validateDynamic(cfg, scenario, cell, { workspacesRoot, keep = false } = {}) {
-  const vendorDir = resolveVendorDir(cfg, cell);
-  if (!vendorDir) {
-    return { ok: false, fatal: `no vendor cache for cell "${cell.id}"; run \`bench vendor:prepare --cell ${cell.id}\`` };
-  }
-  const doc = scenario.doc;
-  const baseDir = path.join(cfg._root, cfg.paths.base);
+  // The report always has the full shape, also when the gate cannot run: callers read
+  // `steps` in every mode.
   const report = {
     scenario: scenario.id,
     cell: cell.id,
-    ok: true,
+    ok: false,
     fatal: null,
     steps: [],
   };
+  const vendorDir = resolveVendorDir(cfg, cell);
+  if (!vendorDir) {
+    report.fatal = `no vendor cache for cell "${cell.id}"; run \`bench vendor:prepare --cell ${cell.id}\``;
+    return report;
+  }
+  report.ok = true;
+  const doc = scenario.doc;
+  const baseDir = path.join(cfg._root, cfg.paths.base);
   const ws = path.join(workspacesRoot, `val-${scenario.id}--${cell.id}--${process.pid}`);
 
   const mat = (withHidden) => {
