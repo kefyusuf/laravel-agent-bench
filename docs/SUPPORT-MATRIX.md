@@ -47,8 +47,8 @@ scenario.
 ## Skeleton provenance (mirrored into `stubs/base`)
 
 - `composer.json` → laravel/laravel 12.x, with `%%LARAVEL%%` / `%%PHPUNIT%%` / `%%PHP%%`
-  tokens rendered per matrix cell; dev deps reduced to `phpunit` + `fakerphp/faker`
-  (scenarios must not add dependencies).
+  tokens rendered per matrix cell; dev deps reduced to `phpunit` + `fakerphp/faker` +
+  `mockery/mockery` (scenarios must not add dependencies).
 - `phpunit.xml` → upstream 12.x content plus `APP_KEY` (fixed 32-byte base64) and
   `APP_URL` so workspaces run without a `.env`.
 - `artisan`, `bootstrap/app.php`, `bootstrap/providers.php`, `routes/console.php`,

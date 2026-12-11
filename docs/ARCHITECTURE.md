@@ -66,8 +66,9 @@ scenario/snapshot/     ─┘                              → git init + baseli
    broken→visible PASS/hidden FAIL, +solution→all PASS, +every distractor→visible
    PASS/hidden FAIL. This is the benchmark's own test suite; it is what makes scenario
    quality auditable rather than anecdotal.
-4. **Determinism** — scenarios run in-process (sqlite/array/database drivers); no network,
-   no sleeps, no wall-clock dependence.
+4. **Determinism** — scenarios run in-process (sqlite/array/database drivers), except the
+   two Redis scenarios, which talk to real Redis services that CI starts; no sleeps, no
+   wall-clock dependence.
 5. **Surface freeze** — hidden tests couple only to `public_surface` (routes, classes,
    tables, config keys). Fix strategies that rename the surface are out of contract and
    `safe_fix_constraints` says so.
@@ -84,8 +85,9 @@ needs PHP 8.2+ and Composer. Two supported ways to get them:
   compose service bind-mounts the repo and shadows `var/` with a named volume — the
   vendor cache and per-run workspaces live on the container filesystem, because
   materializing a workspace copies ~12k vendor files and a Windows bind mount makes
-  that minutes-slow. A `redis` service exists under the `redis` profile for future
-  `requires: ["redis"]` scenarios. See the README quickstart.
+   that minutes-slow. A `redis` service exists under the `redis` profile for the
+   `requires: ["redis"]` scenarios (today `reservation-race`), and a three-master cluster
+   under the `redis-cluster` profile for `redis-cluster-crossslot`. See the README quickstart.
 - **Native:** PHP/Composer/Node on PATH; `bench vendor:prepare` then `bench validate
   --dynamic`. The CI workflow uses this path.
 
