@@ -1,0 +1,12 @@
+# Keeps the SHA-pinned actions and the Docker base images current. Action pins carry
+# the release tag in a trailing comment, which is what Dependabot updates from.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: monthly
