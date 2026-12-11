@@ -104,7 +104,7 @@ node bin/bench.mjs validate --dynamic
 #    add --json --out <file> to keep the per-scenario gate report as JSON (CI uploads one per cell)
 node bin/bench.mjs validate --dynamic --json --out dynamic-report.json
 
-# 3. list scenarios, read the exact agent prompt
+# 3. list scenarios, read the exact agent prompt (`bench --help` shows every command and flag)
 node bin/bench.mjs list
 node bin/bench.mjs prompt --scenario webhook-payout-idempotency
 

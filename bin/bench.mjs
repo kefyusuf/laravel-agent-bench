@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-import { existsSync, mkdirSync, cpSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { parseArgs as nodeParseArgs } from 'node:util';
 import { loadConfig, cfgPath } from '../src/config.mjs';
 import { discoverScenarios } from '../src/scenarios.mjs';
 import { validateStructural, validateDynamic } from '../src/validate.mjs';
@@ -12,27 +13,58 @@ import { runAll } from '../src/run-all.mjs';
 import { runDiagnose } from '../src/diagnose.mjs';
 import { buildScoreTable } from '../src/report.mjs';
 
+/** Usage line per command: the single source for help output and usage errors. */
+const USAGE = {
+  list: 'bench list [--json] [--scenarios-dir <dir>]',
+  validate: 'bench validate [--scenario <id>] [--cell <id-or-constraint>] [--json] [--out <file>] [--dynamic] [--keep] [--scenarios-dir <dir>]',
+  materialize: 'bench materialize --scenario <id> --out <dir> [--with-hidden] [--cell <id-or-constraint>] [--scenarios-dir <dir>]',
+  prompt: 'bench prompt --scenario <id> [--scenarios-dir <dir>]',
+  run: 'bench run --scenario <id> (--agent "<cmd with {{workspace}} {{prompt}}>" | --patch <file>) [--cell <id-or-constraint>] [--keep] [--json] [--out <file>] [--scenarios-dir <dir>]',
+  'run-all': 'bench run-all --agent "<cmd with {{workspace}} {{prompt}}>" [--cell <id-or-constraint>] [--out <dir>] [--scenario <id>] [--runs N] [--model <id>] [--json] [--keep] [--scenarios-dir <dir>]',
+  diagnose: 'bench diagnose --scenario <id> --agent "<cmd with {{workspace}} {{prompt}}>" [--judge "<cmd with {{prompt}}>"] [--cell <id-or-constraint>] [--keep] [--json] [--out <file>] [--scenarios-dir <dir>]',
+  report: 'bench report [--dir <dir>] [--out <file>] [--quiet] [--scenarios-dir <dir>]',
+  'vendor:prepare': 'bench vendor:prepare [--cell <id-or-constraint>]',
+};
+
+function usageText() {
+  return ['Usage: bench <command> [options]', '', 'Commands:', ...Object.values(USAGE).map((line) => `  ${line}`)].join('\n');
+}
+
 function die(msg, code = 2) {
   console.error(`bench: ${msg}`);
   process.exit(code);
 }
 
+const OPTIONS = {
+  help: { type: 'boolean', short: 'h' },
+  version: { type: 'boolean', short: 'V' },
+  dynamic: { type: 'boolean' },
+  json: { type: 'boolean' },
+  keep: { type: 'boolean' },
+  quiet: { type: 'boolean' },
+  'with-hidden': { type: 'boolean' },
+  scenario: { type: 'string' },
+  cell: { type: 'string' },
+  agent: { type: 'string' },
+  judge: { type: 'string' },
+  patch: { type: 'string' },
+  out: { type: 'string' },
+  dir: { type: 'string' },
+  runs: { type: 'string' },
+  model: { type: 'string' },
+  'scenarios-dir': { type: 'string' },
+};
+
+/**
+ * Strict option parsing. An unknown flag, a stray positional or a missing value
+ * exits 2 with the usage instead of being ignored.
+ */
 function parseArgs(argv) {
-  const args = { _: [] };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a.startsWith('--')) {
-      const key = a.slice(2);
-      if (key === 'dynamic' || key === 'json' || key === 'keep' || key === 'with-hidden') {
-        args[key] = true;
-      } else {
-        args[key] = argv[++i];
-      }
-    } else {
-      args._.push(a);
-    }
+  try {
+    return nodeParseArgs({ args: argv, options: OPTIONS }).values;
+  } catch (e) {
+    die(`${String(e.message).split('\n')[0]}\n${usageText()}`);
   }
-  return args;
 }
 
 function scenariosOrDie(cfg, id = null, dirOverride = null) {
@@ -51,15 +83,39 @@ function cellsOrDie(cfg, idOrConstraint = null) {
   return cells;
 }
 
+/**
+ * Fail fast on a mistyped placeholder. The agent command is run through a shell after
+ * substitution, so a missing placeholder would otherwise leave the agent without its
+ * paths and the run would grade as no-change.
+ */
+function requirePlaceholders(cmdText, placeholders, flag, command) {
+  const missing = placeholders.filter((p) => !cmdText.includes(p));
+  if (missing.length > 0) die(`${flag} is missing ${missing.join(' and ')}\nusage: ${USAGE[command]}`);
+}
+
 function main() {
 const cmd = process.argv[2];
 const args = parseArgs(process.argv.slice(3));
 const cfg = loadConfig();
 
+if (cmd === '--version' || cmd === '-V' || args.version) {
+  console.log(JSON.parse(readFileSync(path.join(cfg._root, 'package.json'), 'utf8')).version);
+  return;
+}
+
+if (cmd === '--help' || cmd === '-h' || cmd === 'help') {
+  console.log(usageText());
+  return;
+}
+
+if (args.help) {
+  console.log(USAGE[cmd] ? `usage: ${USAGE[cmd]}` : usageText());
+  return;
+}
+
 if (!gitAvailable()) die('git is required for workspace materialization and patching');
 
 const workspacesRoot = path.join(cfg._root, cfg.paths.var, 'workspaces');
-mkdirSync(workspacesRoot, { recursive: true });
 
 try {
   if (cmd === 'list') {
@@ -121,7 +177,7 @@ try {
   }
 
   if (cmd === 'materialize') {
-    if (!args.scenario || !args.out) die('usage: bench materialize --scenario <id> --out <dir> [--with-hidden] [--cell <id-or-constraint>] [--scenarios-dir <dir>]');
+    if (!args.scenario || !args.out) die(`usage: ${USAGE.materialize}`);
     const [s] = scenariosOrDie(cfg, args.scenario, args['scenarios-dir']);
     const [cell] = cellsOrDie(cfg, args.cell);
     const vendorDir = path.join(cfg._root, cfg.paths.var, 'vendor', cell.id);
@@ -142,7 +198,7 @@ try {
   }
 
   if (cmd === 'prompt') {
-    if (!args.scenario) die('usage: bench prompt --scenario <id> [--scenarios-dir <dir>]');
+    if (!args.scenario) die(`usage: ${USAGE.prompt}`);
     const [s] = scenariosOrDie(cfg, args.scenario, args['scenarios-dir']);
     process.stdout.write(buildPrompt(s.doc));
     process.exitCode = 0;
@@ -151,8 +207,9 @@ try {
 
   if (cmd === 'run') {
     if (!args.scenario || (!args.agent && !args.patch)) {
-      die('usage: bench run --scenario <id> (--agent "<cmd with {{workspace}} {{prompt}}>" | --patch <file>) [--cell <id-or-constraint>] [--keep]');
+      die(`usage: ${USAGE.run}`);
     }
+    if (args.agent) requirePlaceholders(args.agent, ['{{workspace}}', '{{prompt}}'], '--agent', 'run');
     const scenarios = scenariosOrDie(cfg, args.scenario, args['scenarios-dir']);
     const cells = cellsOrDie(cfg, args.cell);
     const results = [];
@@ -188,8 +245,9 @@ try {
 
   if (cmd === 'run-all') {
     if (!args.agent) {
-      die('usage: bench run-all --agent "<cmd with {{workspace}} {{prompt}}>" [--cell <id-or-constraint>] [--out <dir>] [--scenario <id>] [--runs N] [--model <id>]');
+      die(`usage: ${USAGE['run-all']}`);
     }
+    requirePlaceholders(args.agent, ['{{workspace}}', '{{prompt}}'], '--agent', 'run-all');
     const cells = cellsOrDie(cfg, args.cell);
     const outDir = args.out ? path.resolve(args.out) : path.join(cfg._root, cfg.paths.var, 'agent-runs');
     const results = [];
@@ -216,8 +274,10 @@ try {
 
   if (cmd === 'diagnose') {
     if (!args.scenario || !args.agent) {
-      die('usage: bench diagnose --scenario <id> --agent "<cmd with {{workspace}} {{prompt}}>" [--judge "<judge cmd with {{prompt}}>" ] [--cell <id-or-constraint>] [--keep]');
+      die(`usage: ${USAGE.diagnose}`);
     }
+    requirePlaceholders(args.agent, ['{{workspace}}', '{{prompt}}'], '--agent', 'diagnose');
+    if (args.judge) requirePlaceholders(args.judge, ['{{prompt}}'], '--judge', 'diagnose');
     const scenarios = scenariosOrDie(cfg, args.scenario, args['scenarios-dir']);
     const cells = cellsOrDie(cfg, args.cell);
     const results = [];
@@ -291,7 +351,7 @@ try {
     return;
   }
 
-  die(`unknown command "${cmd ?? ''}" (try: list | validate | materialize | prompt | run | vendor:prepare)`);
+  die(cmd ? `unknown command "${cmd}"\n${usageText()}` : `missing command\n${usageText()}`);
 } catch (e) {
   die(String(e?.stack ?? e), 1);
 }
