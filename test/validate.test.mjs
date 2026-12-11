@@ -266,3 +266,44 @@ test('validateDynamic keeps the workspace when keep is set', () => {
     fx.cleanup();
   }
 });
+
+const REDIS_CHECKS = [{ service: 'redis', extension: 'redis' }, { service: 'redis', endpoint: 'redis:6379', probe: 'ping' }];
+const MISSING_REDIS = {
+  ok: false,
+  checks: REDIS_CHECKS,
+  problems: ['redis: redis:6379 is not reachable (Connection refused)'],
+  error: 'requires "redis" is not satisfied: redis: redis:6379 is not reachable (Connection refused)',
+};
+
+test('validateDynamic reports a failed service check as its only step, and stops there', () => {
+  const fx = makeValidateFixture();
+  try {
+    installFakeVendor(fx);
+    fx.scenario.doc.requires = ['redis'];
+    const r = validateDynamic(fx.cfg, fx.scenario, fx.cell, { workspacesRoot: fx.workspacesRoot, preflight: () => MISSING_REDIS });
+
+    assert.equal(r.ok, false);
+    assert.equal(r.fatal, MISSING_REDIS.error);
+    assert.deepEqual(r.steps.map((s) => [s.name, s.pass]), [['preflight', false]]);
+    assert.deepEqual(r.steps[0].problems, MISSING_REDIS.problems);
+    assert.equal(r.steps[0].output, MISSING_REDIS.problems[0]);
+  } finally {
+    fx.cleanup();
+  }
+});
+
+test('validateDynamic reports a passed service check ahead of the gate steps', () => {
+  const fx = makeValidateFixture();
+  try {
+    installFakeVendor(fx);
+    fx.scenario.doc.requires = ['redis'];
+    const passed = { ok: true, checks: REDIS_CHECKS, problems: [] };
+    const r = validateDynamic(fx.cfg, fx.scenario, fx.cell, { workspacesRoot: fx.workspacesRoot, preflight: () => passed });
+
+    assert.equal(r.ok, true);
+    assert.deepEqual(r.steps[0], { name: 'preflight', pass: true, code: null, checks: REDIS_CHECKS, problems: [], output: '' });
+    assert.deepEqual(r.steps.slice(1).map((s) => s.name), GATE_STEPS);
+  } finally {
+    fx.cleanup();
+  }
+});

@@ -5,6 +5,7 @@ import { validateScenarioDocument, classToWorkspacePath } from './schema.mjs';
 import { applyPatch, materializeWorkspace } from './materialize.mjs';
 import { parseSummary, runPhpunit, tail } from './phpunit.mjs';
 import { resolveVendorDir } from './grade.mjs';
+import { runPreflight } from './preflight.mjs';
 
 /**
  * Structural validation — no PHP required.
@@ -126,8 +127,9 @@ function checkPatchApplies(cfg, scenario, scratchRoot, patchPath) {
  *   broken snapshot  -> visible PASS, hidden FAIL
  *   + solution patch -> visible PASS, hidden PASS
  *   + distractor i   -> visible PASS, hidden FAIL
+ * `preflight` checks the services the scenario requires; tests pass a stand-in for it.
  */
-export function validateDynamic(cfg, scenario, cell, { workspacesRoot, keep = false } = {}) {
+export function validateDynamic(cfg, scenario, cell, { workspacesRoot, keep = false, preflight = (requires) => runPreflight(requires) } = {}) {
   // The report always has the full shape, also when the gate cannot run: callers read
   // `steps` in every mode.
   const report = {
@@ -144,6 +146,19 @@ export function validateDynamic(cfg, scenario, cell, { workspacesRoot, keep = fa
   }
   report.ok = true;
   const doc = scenario.doc;
+
+  // The services the scenario requires are checked first and reported as a step of their
+  // own, so that a missing one is never read as a failing gate step.
+  if (doc.requires?.length) {
+    const check = preflight(doc.requires);
+    report.steps.push({ name: 'preflight', pass: check.ok, code: null, checks: check.checks, problems: check.problems, output: check.problems.join('\n') });
+    if (!check.ok) {
+      report.ok = false;
+      report.fatal = check.error;
+      return report;
+    }
+  }
+
   const baseDir = path.join(cfg._root, cfg.paths.base);
   const ws = path.join(workspacesRoot, `val-${scenario.id}--${cell.id}--${process.pid}`);
 

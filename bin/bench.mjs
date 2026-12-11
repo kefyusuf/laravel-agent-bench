@@ -172,6 +172,7 @@ try {
           const out = (r.visible?.code !== 0 ? r.visible?.output : r.hidden?.output) ?? '';
           for (const line of out.split('\n').filter(Boolean).slice(-15)) console.log(`      ${line}`);
         }
+        if (r.verdict === 'error') console.log(`      error: ${r.error ?? 'no reason recorded'}`);
         if (r.verdict !== 'pass') exitCode = 1;
       }
     }
@@ -191,7 +192,7 @@ try {
     const outDir = args.out ? path.resolve(args.out) : path.join(cfg._root, cfg.paths.var, 'agent-runs');
     const results = [];
     for (const cell of cells) {
-      const { results: cellResults, passed } = runAll({
+      const { results: cellResults, passed, errored } = runAll({
         cfg,
         scenariosDir: args['scenarios-dir'] ? path.resolve(args['scenarios-dir']) : cfgPath(cfg, 'scenarios'),
         agentCmd: args.agent,
@@ -203,7 +204,7 @@ try {
         runs: Math.max(1, parseInt(args.runs ?? '1', 10) || 1),
         model: args.model ?? null,
       });
-      console.log(`\ncell ${cell.id}: ${passed}/${cellResults.length} scenarios passed`);
+      console.log(`\ncell ${cell.id}: ${passed}/${cellResults.length} scenarios passed${errored ? `, ${errored} errored and not graded` : ''}`);
       results.push(...cellResults);
     }
     if (args.json) console.log(JSON.stringify(results, null, 2));

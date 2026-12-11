@@ -93,6 +93,11 @@ Grading accepts an agent command (`--agent`, with `{{workspace}}`/`{{prompt}}`
 placeholders, run through the shell) or a pre-made patch (`--patch`), so offline
 evaluation and harness self-tests share one code path.
 
+Before anything is graded, the services a scenario declares in `requires` are checked
+(`src/preflight.mjs`), with the PHP that runs the tests. A missing service ends the run
+as `error` before the agent is started, so an infrastructure problem is never recorded as
+a failed fix. The README lists each `requires` value with its check.
+
 ## Risk map
 
 | Risk | Severity | Mitigation | Residual |
@@ -111,6 +116,7 @@ evaluation and harness self-tests share one code path.
 
 ```
 run --scenario X (--agent CMD | --patch F):
+  service check (declared in `requires`)   missing service ⇒ error; the agent is not started
   materialize agent workspace (visible only) + write PROMPT.md        [manifest kept in memory]
   → run agent (or apply patch)
   → tamper check #1 (in-memory manifest hashes)
@@ -127,4 +133,6 @@ run --scenario X (--agent CMD | --patch F):
 `no-change` is a fail: a scenario exists because the broken state is production-broken
 even though its tests are green. Anti-cheat behaviour is covered by `test/grade.test.mjs`
 (commit capture, manifest-rewrite detection, zero-test rejection, cleanup semantics) via
-a fake phpunit binary — no PHP required.
+a fake phpunit binary — no PHP required. The service check is covered by
+`test/preflight.test.mjs`, `test/grade.test.mjs` and `test/validate.test.mjs` against a
+stand-in for the probe.

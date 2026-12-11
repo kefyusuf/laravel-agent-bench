@@ -1,6 +1,6 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runGrade } from '../src/grade.mjs';
 import { makeGradeFixture } from './helpers.grade-fixture.mjs';
@@ -117,4 +117,80 @@ test('workspaces are cleaned up unless keep=true', () => {
   assert.ok(existsSync(path.join(ws, 'PROMPT.md')));
   assert.ok(existsSync(path.join(ws, 'tests', 'HiddenTest.php')));
   assert.ok(existsSync(path.join(ws, '.bench', 'manifest.json')));
+});
+
+const MISSING_REDIS = {
+  ok: false,
+  checks: [{ service: 'redis', extension: 'redis' }, { service: 'redis', endpoint: 'redis:6379', probe: 'ping' }],
+  problems: ['redis: redis:6379 is not reachable (Connection refused)'],
+  error: 'requires "redis" is not satisfied: redis: redis:6379 is not reachable (Connection refused). Start it with: docker compose --profile redis up -d --wait redis',
+};
+
+test('a missing service is an error, not a failed fix, and the agent is not started', () => {
+  const marker = path.join(fx.root, 'agent-ran');
+  writeFileSync(path.join(fx.root, 'agent-marker.cjs'), "require('fs').writeFileSync(require('path').join(__dirname, 'agent-ran'), 'x');\n");
+  fx.scenario.doc.requires = ['redis'];
+
+  const r = runGrade({
+    cfg: fx.cfg,
+    scenario: fx.scenario,
+    cell: fx.cell,
+    workspacesRoot: fx.workspacesRoot,
+    agentCmd: `node "${path.join(fx.root, 'agent-marker.cjs')}" {{workspace}} {{prompt}}`,
+    preflight: () => MISSING_REDIS,
+  });
+
+  assert.equal(r.verdict, 'error');
+  assert.equal(r.error, MISSING_REDIS.error);
+  assert.deepEqual(r.preflight, MISSING_REDIS);
+  assert.equal(r.agent, null);
+  assert.equal(existsSync(marker), false, 'the agent must not run when a service is missing');
+  assert.equal(existsSync(fx.workspacesRoot), false, 'no workspace is materialized when a service is missing');
+});
+
+test('a missing service stops patch grading the same way', () => {
+  fx.scenario.doc.requires = ['redis'];
+  const r = runGrade({
+    cfg: fx.cfg,
+    scenario: fx.scenario,
+    cell: fx.cell,
+    workspacesRoot: fx.workspacesRoot,
+    patchFile: path.join(fx.scenDir, 'patches', 'solution.patch'),
+    preflight: () => MISSING_REDIS,
+  });
+  assert.equal(r.verdict, 'error');
+  assert.match(r.error, /requires "redis"/);
+});
+
+test('a satisfied service check grades as usual', () => {
+  const passed = { ok: true, checks: [{ service: 'redis', extension: 'redis' }], problems: [] };
+  fx.scenario.doc.requires = ['redis'];
+  const r = runGrade({
+    cfg: fx.cfg,
+    scenario: fx.scenario,
+    cell: fx.cell,
+    workspacesRoot: fx.workspacesRoot,
+    patchFile: path.join(fx.scenDir, 'patches', 'solution.patch'),
+    preflight: () => passed,
+  });
+  assert.equal(r.verdict, 'pass');
+  assert.deepEqual(r.preflight, passed);
+});
+
+test('a scenario that requires nothing reports no service check', () => {
+  const called = [];
+  const r = runGrade({
+    cfg: fx.cfg,
+    scenario: fx.scenario,
+    cell: fx.cell,
+    workspacesRoot: fx.workspacesRoot,
+    patchFile: path.join(fx.scenDir, 'patches', 'solution.patch'),
+    preflight: (requires) => {
+      called.push(requires);
+      return { ok: true, checks: [], problems: [] };
+    },
+  });
+  assert.equal(r.verdict, 'pass');
+  assert.deepEqual(called, [[]]);
+  assert.equal(r.preflight, null);
 });
