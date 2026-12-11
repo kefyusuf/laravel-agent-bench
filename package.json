@@ -5,16 +5,16 @@
   "description": "A benchmark that evaluates coding agents on real-world Laravel engineering: subtle defects that pass visible tests but violate production invariants.",
   "type": "module",
   "engines": {
-    "node": ">=18.17"
+    "node": ">=22"
   },
   "bin": {
     "bench": "bin/bench.mjs"
   },
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --test test/*.test.mjs",
     "validate": "node bin/bench.mjs validate",
     "docker:build": "docker compose build bench",
-    "docker:test": "docker compose run --rm bench node --test test/",
+    "docker:test": "docker compose run --rm bench node --test test/*.test.mjs",
     "docker:validate": "docker compose run --rm bench node bin/bench.mjs validate",
     "docker:vendor": "docker compose run --rm bench node bin/bench.mjs vendor:prepare",
     "docker:gate": "docker compose run --rm bench node bin/bench.mjs validate --dynamic"

@@ -16,10 +16,20 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # Every supported Node line on Linux, plus one Windows runner: the harness is
+  # authored on Windows and .gitattributes exists for its sake.
   structural:
-    name: structural validation + harness tests
-    runs-on: ubuntu-latest
+    name: structural validation + harness tests (node ${{ matrix.node }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        node: [22, 24, 26]
+        include:
+          - os: windows-latest
+            node: 24
     steps:
       # Actions are pinned to full commit SHAs; .github/dependabot.yml keeps them current.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,8 +37,9 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 20
-      - run: node --test test/
+          node-version: ${{ matrix.node }}
+      # A glob, not the directory: Node 24 treats a bare directory argument as a module.
+      - run: node --test test/*.test.mjs
       - run: node bin/bench.mjs validate
 
   dynamic:
@@ -54,7 +65,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 20
+          node-version: 24
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}

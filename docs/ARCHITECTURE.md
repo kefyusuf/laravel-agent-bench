@@ -76,11 +76,11 @@ scenario/snapshot/     ─┘                              → git init + baseli
 
 ## Execution environments
 
-The harness runs anywhere with Node ≥ 18.17 and git; scenario execution additionally
+The harness runs anywhere with Node ≥ 22 and git; scenario execution additionally
 needs PHP 8.2+ and Composer. Two supported ways to get them:
 
 - **Docker (recommended):** `docker/Dockerfile` builds the bench runner (php 8.3-cli +
-  Composer 2 + Node 20 + git, system-wide `safe.directory '*'` for bind mounts). The
+  Composer 2 + Node 24 + git, system-wide `safe.directory '*'` for bind mounts). The
   compose service bind-mounts the repo and shadows `var/` with a named volume — the
   vendor cache and per-run workspaces live on the container filesystem, because
   materializing a workspace copies ~12k vendor files and a Windows bind mount makes

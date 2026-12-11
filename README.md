@@ -57,7 +57,7 @@ docs/                       format spec, authoring guide, architecture, review c
 
 ## Requirements
 
-- **Harness:** Node.js ≥ 18.17 (no npm packages). Git is used for patching and diffs.
+- **Harness:** Node.js ≥ 22 (no npm packages; `.nvmrc` has the version CI uses). Git is used for patching and diffs.
 - **Scenario execution:** PHP ≥ 8.2, Composer ≥ 2. Scenarios run Laravel with the
   sqlite / array / database drivers — no Redis, no network, no external services.
 
@@ -68,7 +68,7 @@ docs/                       format spec, authoring guide, architecture, review c
 > local invocation; it is not an npm publication.
 
 **No PHP locally? Use Docker.** The bench runner image ships PHP 8.3, Composer 2,
-Node 20 and git; the repo is bind-mounted and caches persist on the host:
+Node 24 and git; the repo is bind-mounted and caches persist on the host:
 
 ```bash
 docker compose build bench                                     # once
