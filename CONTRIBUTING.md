@@ -20,6 +20,7 @@ Read in this order before opening a PR:
 
 ```bash
 # author it under scenarios/<area>/<id>/ (see FORMAT.md), then:
+npm install                                      # once per checkout: the dev dependencies the tests use
 npm test                                         # harness tests (or: npm run docker:test)
 node bin/bench.mjs validate                      # structural (no PHP needed)
 npm run docker:vendor                            # once per machine: installs each cell from its lock file
@@ -35,6 +36,16 @@ Open the PR with:
 
 A scenario lands with `status: "validated"` only after the gate has passed on every
 declared matrix cell.
+
+## The harness's own dependencies
+
+`src/` and `bin/` import nothing outside Node. Keep it that way: a checkout runs the harness
+without an install.
+
+Development tools are `devDependencies`, each pinned to one exact version and recorded in
+`package-lock.json`. `npm install` once, then `npm test`; CI runs `npm ci`. To add or move
+one, change the version in `package.json`, run `npm install`, and commit both files.
+Dependabot opens a PR when a newer release is out.
 
 ## Updating dependencies
 
