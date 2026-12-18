@@ -1,6 +1,6 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { makeGradeFixture } from './helpers.grade-fixture.mjs';
 import { runAll } from '../src/run-all.mjs';
@@ -15,15 +15,23 @@ afterEach(() => {
   fx.cleanup();
 });
 
-/** runAll reports progress on stdout; keep it out of the test runner's output. */
-function runQuietly(options) {
+/** runAll reports progress on stdout; capture it so that it stays out of the test runner's output. */
+function runCapturing(options) {
+  const lines = [];
   const write = process.stdout.write;
-  process.stdout.write = () => true;
+  process.stdout.write = (chunk) => {
+    lines.push(...String(chunk).split('\n').filter(Boolean));
+    return true;
+  };
   try {
-    return runAll(options);
+    return { result: runAll(options), lines };
   } finally {
     process.stdout.write = write;
   }
+}
+
+function runQuietly(options) {
+  return runCapturing(options).result;
 }
 
 const noopAgent = `node "${fx?.agents?.noop}"`;
@@ -87,4 +95,69 @@ test('runAll limits the sweep to one scenario id and ignores an id that does not
 
   assert.equal(runQuietly({ ...base, only: 'grade-scenario' }).results.length, 1);
   assert.deepEqual(runQuietly({ ...base, only: 'does-not-exist' }).results, []);
+});
+
+test('runAll keeps a failed service check apart from a graded run', () => {
+  const manifestPath = path.join(fx.scenDir, 'scenario.json');
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  manifest.requires = ['redis'];
+  writeFileSync(manifestPath, JSON.stringify(manifest));
+
+  const missing = {
+    ok: false,
+    checks: [],
+    problems: ['redis: redis:6379 is not reachable (Connection refused)'],
+    error: 'requires "redis" is not satisfied: redis: redis:6379 is not reachable (Connection refused)',
+  };
+  const outDir = path.join(fx.root, 'out');
+  const { result, lines } = runCapturing({
+    cfg: fx.cfg,
+    scenariosDir: path.join(fx.root, 'scenarios'),
+    agentCmd: noopAgent,
+    cell: fx.cell,
+    workspacesRoot: fx.workspacesRoot,
+    outDir,
+    runs: 2,
+    preflight: () => missing,
+  });
+
+  assert.deepEqual(result.results.map((r) => r.verdict), ['error', 'error']);
+  assert.equal(result.passed, 0);
+  assert.equal(result.errored, 2);
+  assert.deepEqual(JSON.parse(readFileSync(path.join(outDir, 'grade-scenario.json'), 'utf8')), {
+    scenario: 'grade-scenario',
+    cell: 'fixture',
+    model: 'agent default',
+    runs: 2,
+    verdicts: [
+      { run: 1, verdict: 'error', error: missing.error },
+      { run: 2, verdict: 'error', error: missing.error },
+    ],
+    passRate: '0/2',
+  });
+  const summary = lines.findIndex((l) => l.startsWith('0/2 pass'));
+  assert.ok(summary >= 0, lines.join('\n'));
+  assert.equal(lines[summary], '0/2 pass, 2 errors grade-scenario');
+  assert.equal(lines[summary + 1], `      error: ${missing.error}`);
+});
+
+test('runAll passes the service check through to every run', () => {
+  const passed = { ok: true, checks: [], problems: [] };
+  const seen = [];
+  const { result } = runCapturing({
+    cfg: fx.cfg,
+    scenariosDir: path.join(fx.root, 'scenarios'),
+    agentCmd: noopAgent,
+    cell: fx.cell,
+    workspacesRoot: fx.workspacesRoot,
+    outDir: path.join(fx.root, 'out'),
+    runs: 2,
+    preflight: (requires) => {
+      seen.push(requires);
+      return passed;
+    },
+  });
+
+  assert.deepEqual(seen, [[], []]);
+  assert.deepEqual(result.results.map((r) => r.preflight), [null, null]);
 });
