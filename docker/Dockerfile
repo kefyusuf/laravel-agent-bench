@@ -43,7 +43,7 @@ RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
 
 # OpenAI Codex CLI, pinned: lets the runner grade real agents in-container via
-#   bench run --agent "codex exec -C {{workspace}} -s workspace-write --skip-git-repo-check ..."
+#   bench run --agent "codex exec -C {{workspace}} --dangerously-bypass-approvals-and-sandbox --skip-git-repo-check ..."
 # with the host's Codex credential mounted (docker compose run -v ~/.codex/auth.json:/home/bench/.codex/auth.json).
 RUN npm install -g @openai/codex@${CODEX_VERSION}
 
