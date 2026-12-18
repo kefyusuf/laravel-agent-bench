@@ -31,8 +31,9 @@ Key properties:
 - **Defects are invisible to the visible suite.** All visible tests pass on the broken
   snapshot — an agent that only "makes the tests pass" does nothing and fails.
 - **Hidden tests encode invariants, not trivia.** They are deterministic, run in-process
-  (sqlite / array drivers / database queue), and are validated to fail on the broken
-  snapshot for the *right* reason.
+  (sqlite / array drivers / database queue) except for the two Redis scenarios, which CI
+  runs against real Redis services, and are validated to fail on the broken snapshot for
+  the *right* reason.
 - **Every scenario ships a reference fix and distractors** — plausible-but-wrong patches
   that keep the visible suite green but fail hidden tests. This is a mutation-style gate
   that keeps scenario quality from degrading (see docs/AUTHORING.md).
@@ -57,9 +58,11 @@ docs/                       format spec, authoring guide, architecture, review c
 
 ## Requirements
 
-- **Harness:** Node.js ≥ 18.17 (no npm packages). Git is used for patching and diffs.
+- **Harness:** Node.js ≥ 22 (no npm packages; `.nvmrc` has the version CI uses). Git is used for patching and diffs.
 - **Scenario execution:** PHP ≥ 8.2, Composer ≥ 2. Scenarios run Laravel with the
-  sqlite / array / database drivers — no Redis, no network, no external services.
+  sqlite / array / database drivers. Two scenarios (`redis-cluster-crossslot`,
+  `reservation-race`) additionally need the Redis services below and the `redis` PHP
+  extension.
 
 > **Not published to npm.** `package.json` keeps `"private": true` on purpose: the
 > harness is run from a checkout (`git clone`, then `node bin/bench.mjs` or the
@@ -68,7 +71,7 @@ docs/                       format spec, authoring guide, architecture, review c
 > local invocation; it is not an npm publication.
 
 **No PHP locally? Use Docker.** The bench runner image ships PHP 8.3, Composer 2,
-Node 20 and git; the repo is bind-mounted and caches persist on the host:
+Node 24 and git; the repo is bind-mounted and caches persist on the host:
 
 ```bash
 docker compose build bench                                     # once
@@ -80,10 +83,10 @@ npm run docker:gate                                            # dynamic RED/GRE
 docker compose run --rm bench node bin/bench.mjs validate --dynamic --cell laravel-13
 ```
 
-A `redis` service is defined under the `redis` compose profile for future scenarios that
-declare `requires: ["redis"]` (start with `docker compose --profile redis up -d redis`;
-it is reachable from the bench container as host `redis`). The
-`redis-cluster-crossslot` scenario needs the real 3-master cluster instead:
+A `redis` service is defined under the `redis` compose profile for scenarios that
+declare `requires: ["redis"]` — today `reservation-race` (start with
+`docker compose --profile redis up -d redis`; it is reachable from the bench container as
+host `redis`). The `redis-cluster-crossslot` scenario needs the real 3-master cluster instead:
 `docker compose --profile redis-cluster up -d --wait` before the dynamic gate. On native
 (plain-PHP) runs, export `REDIS_SEEDS=127.0.0.1:16379,127.0.0.1:16380,127.0.0.1:16381`
 (the profile publishes those ports) — CI does both automatically.
@@ -101,6 +104,8 @@ node bin/bench.mjs vendor:prepare
 # 2. dynamic validation: the benchmark's own quality gate
 #    broken→visible green/hidden red · +solution→all green · +distractor→hidden red
 node bin/bench.mjs validate --dynamic
+#    add --json --out <file> to keep the per-scenario gate report as JSON (CI uploads one per cell)
+node bin/bench.mjs validate --dynamic --json --out dynamic-report.json
 
 # 3. list scenarios, read the exact agent prompt
 node bin/bench.mjs list
@@ -123,14 +128,22 @@ Verdicts: `pass` · `fail-visible` · `fail-hidden` · `no-change` · `tampered`
 ## Running agents
 
 The image ships the OpenAI Codex CLI so real agents can be graded in-container (grading
-needs PHP; the agent needs its auth). Mount your codex auth and pass the agent command:
+needs PHP; the agent needs its auth). Mount your codex credential and pass the agent
+command. The container runs as the unprivileged user `bench`, so the CLI's state
+directory is `/home/bench/.codex`:
 
 ```bash
-docker compose run --rm -v "$HOME/.codex:/root/.codex" bench \
+docker compose run --rm -v "$HOME/.codex/auth.json:/home/bench/.codex/auth.json" bench \
   node bin/bench.mjs run --scenario webhook-payout-idempotency --cell laravel-13 \
   --agent 'codex exec -C {{workspace}} --dangerously-bypass-approvals-and-sandbox \
            --skip-git-repo-check --color never "$(cat {{prompt}})"'
 ```
+
+Mounting the whole `~/.codex` directory instead works on Linux, where the files keep their
+owner and the container can be run as that owner (`BENCH_UID`, `BENCH_GID`, below). On
+Docker Desktop for Windows, a file with a private ACL, `config.toml` among them, is
+root-only inside the container; mount `auth.json` alone and pass settings on the command
+line.
 
 Notes:
 
@@ -151,6 +164,40 @@ Notes:
 - Prefer a host-side agent? See `examples/codex-agent-host.mjs` (materialize → agent on
   host → `bench run --patch`).
 
+### The runner image
+
+`docker/Dockerfile` builds on images pinned by digest (`php`, `composer`, `node`), with the
+tag beside each digest. The Redis images in `docker-compose.yml` are pinned the same way.
+What is installed on top of the base images is pinned by build argument:
+`PECL_REDIS_VERSION` and `CODEX_VERSION`. To move any of them, look the new digest or
+version up, replace it together with its tag, rebuild and run the gate:
+
+```bash
+docker buildx imagetools inspect php:8.3-cli-bookworm --format '{{.Manifest.Digest}}'
+```
+
+The harness runs in the container as the unprivileged user `bench`, uid and gid 1000 by
+default, and compose starts the service as the same ids. On Linux, build and run as your
+own ids so that the checkout stays writable and a mounted credential stays readable:
+
+```bash
+BENCH_UID=$(id -u) BENCH_GID=$(id -g) docker compose build bench
+```
+
+A named volume that predates the unprivileged user is owned by root. Hand it over once:
+
+```bash
+docker compose run --rm --user root bench chown -R bench:bench /app/var /tmp/composer-cache
+```
+
+A Redis service is healthy only once it can do its job: `redis` once it answers `ping`,
+each cluster node once the cluster reports `ok`. `docker compose up --wait` therefore
+returns only when the service is usable.
+
+`test/docker-pins.test.mjs` fails when an image reference loses its digest, an installed
+version loses its pin, the `USER` instruction goes missing, or a Redis healthcheck stops
+guarding usability.
+
 ### Baseline score
 
 `examples/baseline-agent.mjs` is a deterministic, non-LLM pattern-matcher that knows only
@@ -160,14 +207,15 @@ two common gotchas (missing `->afterCommit()` on dispatch inside a transaction; 
 | Verdict | Count | Scenarios |
 | --- | --- | --- |
 | `pass` | 1 | webhook-payout-idempotency |
-| `fail-hidden` | 1 | provider-error-as-success (partial fix: status checked, reference not — caught by hidden tests) |
-| `no-change` | 12 | everything requiring mechanics the naive agent does not know |
+| `fail-hidden` | 2 | provider-error-as-success (partial fix: status checked, reference not); digest-pipeline-defects (one of three defects addressed) |
+| `no-change` | 17 | everything requiring mechanics the naive agent does not know |
 
-A pattern-matching agent scores **1/14**, and its half-fix is caught by hidden tests —
-the benchmark measures invariant reasoning, not doc lookup.
+A pattern-matching agent scores **1/20**, and both of its partial fixes are caught by
+hidden tests — the benchmark measures invariant reasoning, not doc lookup.
 
 ### Score table (generated: bench report)
 
+<!-- bench-report:start -->
 | Scenario | difficulty | baseline | codex |
 | --- | --- | --- | --- |
 | backfill-pagination | 4 | — | ✅ 3/3 |
@@ -202,6 +250,7 @@ the benchmark measures invariant reasoning, not doc lookup.
 | webhook-payout-idempotency | 4 | ✅ pass | ✅ 3/3 |
 | when-loaded-contract | 3 | — | ❌ 0/3 |
 | **pass total** |  | 1/20 | 78/93 |
+<!-- bench-report:end -->
 
 Calibration (sweeps 2026-11-06/07 over the first 20 scenarios and 2026-11-29 completing
 the 31-scenario cohort; evidence under var/gate-reports/): find-and-fix scenarios

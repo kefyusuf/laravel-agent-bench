@@ -66,8 +66,9 @@ scenario/snapshot/     ─┘                              → git init + baseli
    broken→visible PASS/hidden FAIL, +solution→all PASS, +every distractor→visible
    PASS/hidden FAIL. This is the benchmark's own test suite; it is what makes scenario
    quality auditable rather than anecdotal.
-4. **Determinism** — scenarios run in-process (sqlite/array/database drivers); no network,
-   no sleeps, no wall-clock dependence.
+4. **Determinism** — scenarios run in-process (sqlite/array/database drivers), except the
+   two Redis scenarios, which talk to real Redis services that CI starts; no sleeps, no
+   wall-clock dependence.
 5. **Surface freeze** — hidden tests couple only to `public_surface` (routes, classes,
    tables, config keys). Fix strategies that rename the surface are out of contract and
    `safe_fix_constraints` says so.
@@ -76,16 +77,17 @@ scenario/snapshot/     ─┘                              → git init + baseli
 
 ## Execution environments
 
-The harness runs anywhere with Node ≥ 18.17 and git; scenario execution additionally
+The harness runs anywhere with Node ≥ 22 and git; scenario execution additionally
 needs PHP 8.2+ and Composer. Two supported ways to get them:
 
 - **Docker (recommended):** `docker/Dockerfile` builds the bench runner (php 8.3-cli +
-  Composer 2 + Node 20 + git, system-wide `safe.directory '*'` for bind mounts). The
+  Composer 2 + Node 24 + git, system-wide `safe.directory '*'` for bind mounts). The
   compose service bind-mounts the repo and shadows `var/` with a named volume — the
   vendor cache and per-run workspaces live on the container filesystem, because
   materializing a workspace copies ~12k vendor files and a Windows bind mount makes
-  that minutes-slow. A `redis` service exists under the `redis` profile for future
-  `requires: ["redis"]` scenarios. See the README quickstart.
+   that minutes-slow. A `redis` service exists under the `redis` profile for the
+   `requires: ["redis"]` scenarios (today `reservation-race`), and a three-master cluster
+   under the `redis-cluster` profile for `redis-cluster-crossslot`. See the README quickstart.
 - **Native:** PHP/Composer/Node on PATH; `bench vendor:prepare` then `bench validate
   --dynamic`. The CI workflow uses this path.
 
@@ -101,6 +103,9 @@ evaluation and harness self-tests share one code path.
 | Hidden test fails a *legitimate* alternative fix | high | distractors + review step "run one alternative fix"; assertion messages state the invariant, not the mechanism | semi-subjective; human review required |
 | Prompt leakage of grading fields | high | single prompt builder + leak unit test | low |
 | Tampering (agent edits tests/config to pass) | medium | hash manifest, `tampered` verdict | agent could game business logic in unseen ways — inherent to benchmarking |
+| A rebuild on another day yields another PHP, Composer, Redis or agent CLI | medium | base images pinned by digest, installed versions pinned by build argument; `test/docker-pins.test.mjs` | pins move by hand; each move is a rebuild and a gate run |
+| The bench container runs as root | medium | the image declares the unprivileged user `bench`, and compose starts the service as it | on Linux a bind mount needs matching `BENCH_UID` / `BENCH_GID`; a volume from before the change needs a one-time `chown` |
+| CI starts Redis and proceeds before it is usable | medium | healthchecks: `ping` for `redis`, `cluster_state:ok` for each cluster node; `docker compose up --wait` waits on them | a node that is up but leaves the cluster reports unhealthy until the cluster recovers |
 | Base skeleton drift from upstream Laravel | medium | skeleton mirrored from verified upstream files; dynamic gate catches breakage on every CI run | none beyond CI coverage |
 | Patch drift after snapshot edits | medium | regenerate-from-spec workflow + `git apply --check` | low |
 | Harness summary parsing breaks on phpunit output changes | low | JUnit-style robust regex + unparsed fallback flagged in reports | cosmetic |
