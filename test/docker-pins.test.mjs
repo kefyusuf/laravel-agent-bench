@@ -73,3 +73,12 @@ test('every compose image is pinned by digest, and a Redis service is healthy on
   // … which is why the init job cannot wait for the nodes to be healthy: it is what makes them so.
   assert.doesNotMatch(serviceBlock(compose, 'redis-cluster-init'), /service_healthy/, 'redis-cluster-init waiting for healthy nodes is a deadlock');
 });
+
+test('the bench container sees the committed gate reports, which the var volume hides', () => {
+  const bench = serviceBlock(read('docker-compose.yml'), 'bench');
+  const mounts = [...bench.matchAll(/^\s+- (\S+):(\S+)$/gm)].map((m) => [m[1], m[2]]);
+  assert.ok(
+    mounts.some(([source, target]) => source === './var/gate-reports' && target === '/app/var/gate-reports'),
+    './var/gate-reports must be mounted at /app/var/gate-reports: `bench report`, and the test that compares its output with the README, read the evidence there',
+  );
+});
