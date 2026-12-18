@@ -29,7 +29,8 @@ export const CLOSED_SECTIONS = {
 
 /**
  * The contract for a parsed scenario.json, run by `bench validate`. schema/scenario.schema.json
- * mirrors it for editors and tooling.
+ * mirrors it for editors and tooling; test/schema-engine.test.mjs runs both over the same
+ * documents and expects the same verdicts.
  * Returns a list of human-readable error strings; empty list = valid.
  */
 export function validateScenarioDocument(doc, { dirName, knownCells }) {
@@ -109,32 +110,38 @@ export function validateScenarioDocument(doc, { dirName, knownCells }) {
     }
   };
 
+  const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  const isText = (v) => typeof v === 'string';
+  const isTextList = (v) => Array.isArray(v) && v.every(isText);
+
+  // A defect carries three texts and a non-empty list of paths. Types are checked as well as
+  // presence: schema/scenario.schema.json states the same types, and
+  // test/schema-engine.test.mjs runs both validators over the same documents.
   if (doc.intentional_defect !== undefined) {
     const d = doc.intentional_defect;
-    req(d && typeof d === 'object' && !Array.isArray(d), '"intentional_defect" must be an object');
-    if (d && typeof d === 'object') {
+    req(isPlainObject(d), '"intentional_defect" must be an object');
+    if (isPlainObject(d)) {
       noUnknownFields(d, 'intentional_defect', 'intentional_defect');
-      for (const k of ['summary', 'location', 'root_cause', 'why_it_looks_correct']) {
-        req(d[k] !== undefined, `intentional_defect.${k} is required`);
+      req(isTextList(d.location) && d.location.length >= 1, 'intentional_defect.location must be a non-empty array of strings');
+      for (const k of ['summary', 'root_cause', 'why_it_looks_correct']) {
+        req(isText(d[k]), `intentional_defect.${k} must be a string`);
       }
-      req(Array.isArray(d.location) && d.location.length >= 1 && d.location.every((x) => typeof x === 'string'),
-        'intentional_defect.location must be a non-empty array of strings');
     }
   }
 
   // multi-defect scenarios: intentional_defects (array) XOR intentional_defect (single)
   if (doc.intentional_defects !== undefined) {
-    req(!Array.isArray(doc) && Array.isArray(doc.intentional_defects) && doc.intentional_defects.length >= 2,
+    req(isPlainObject(doc) && Array.isArray(doc.intentional_defects) && doc.intentional_defects.length >= 2,
       '"intentional_defects" must be an array of at least 2 defect objects');
     if (Array.isArray(doc.intentional_defects)) {
       for (const [i, d] of doc.intentional_defects.entries()) {
-        req(d && typeof d === 'object', `intentional_defects[${i}] must be an object`);
-        noUnknownFields(d, 'intentional_defects[]', `intentional_defects[${i}]`);
-        for (const k of ['summary', 'location', 'root_cause', 'why_it_looks_correct']) {
-          req(d[k] !== undefined, `intentional_defects[${i}].${k} is required`);
+        const at = `intentional_defects[${i}]`;
+        req(isPlainObject(d), `${at} must be an object`);
+        noUnknownFields(d, 'intentional_defects[]', at);
+        req(isTextList(d?.location) && d.location.length >= 1, `${at}.location must be a non-empty array of strings`);
+        for (const k of ['summary', 'root_cause', 'why_it_looks_correct']) {
+          req(isText(d?.[k]), `${at}.${k} must be a string`);
         }
-        req(Array.isArray(d.location) && d.location.length >= 1,
-          `intentional_defects[${i}].location must be a non-empty array of strings`);
       }
     }
   }
@@ -144,18 +151,17 @@ export function validateScenarioDocument(doc, { dirName, knownCells }) {
 
   // build tasks: no defect, a feature specification instead
   if (doc.task !== undefined) {
-    req(doc.task && typeof doc.task === 'object' && !Array.isArray(doc.task), '"task" must be an object');
-    if (doc.task && typeof doc.task === 'object') {
+    req(isPlainObject(doc.task), '"task" must be an object');
+    if (isPlainObject(doc.task)) {
       noUnknownFields(doc.task, 'task', 'task');
       req(doc.task.kind === 'fix' || doc.task.kind === 'build', 'task.kind must be "fix" or "build"');
+      req(doc.task.feature_spec === undefined || isText(doc.task.feature_spec), 'task.feature_spec must be a string');
       if (doc.task.kind === 'build') {
-        req(typeof doc.task.feature_spec === 'string' && doc.task.feature_spec.length >= 40,
+        req(isText(doc.task.feature_spec) && doc.task.feature_spec.length >= 40,
           'task.feature_spec (>= 40 chars) is required for build tasks');
+        req(doc.intentional_defect === undefined && doc.intentional_defects === undefined,
+          'build tasks must not declare intentional_defect(s)');
       }
-    }
-    if (doc.task.kind === 'build') {
-      req(doc.intentional_defect === undefined && doc.intentional_defects === undefined,
-        'build tasks must not declare intentional_defect(s)');
     }
   }
 
@@ -167,13 +173,13 @@ export function validateScenarioDocument(doc, { dirName, knownCells }) {
 
   if (doc.public_surface !== undefined) {
     const p = doc.public_surface;
-    req(p && typeof p === 'object', '"public_surface" must be an object');
-    if (p && typeof p === 'object') {
+    req(isPlainObject(p), '"public_surface" must be an object');
+    if (isPlainObject(p)) {
       for (const k of ['routes', 'classes', 'tables']) {
-        req(Array.isArray(p[k]), `public_surface.${k} must be an array`);
+        req(isTextList(p[k]), `public_surface.${k} must be an array of strings`);
       }
       for (const k of ['config_keys', 'artisan_commands']) {
-        if (p[k] !== undefined) req(Array.isArray(p[k]), `public_surface.${k} must be an array`);
+        if (p[k] !== undefined) req(isTextList(p[k]), `public_surface.${k} must be an array of strings`);
       }
       noUnknownFields(p, 'public_surface', 'public_surface');
     }
@@ -195,10 +201,25 @@ export function validateScenarioDocument(doc, { dirName, knownCells }) {
 
   if (doc.validation !== undefined) {
     const v = doc.validation;
-    req(v && typeof v === 'object', '"validation" must be an object');
-    noUnknownFields(v, 'validation', 'validation');
-    if (v && Array.isArray(v.cells)) {
-      v.cells.forEach((cell, i) => noUnknownFields(cell, 'validation.cells[]', `validation.cells[${i}]`));
+    req(isPlainObject(v), '"validation" must be an object');
+    if (isPlainObject(v)) {
+      noUnknownFields(v, 'validation', 'validation');
+      for (const k of ['structural', 'dynamic']) {
+        req(v[k] === undefined || v[k] === null || typeof v[k] === 'boolean', `"validation.${k}" must be true, false or null`);
+      }
+      req(v.checked_at === undefined || v.checked_at === null || isText(v.checked_at),
+        '"validation.checked_at" must be a string or null');
+      req(v.cells === undefined || Array.isArray(v.cells), '"validation.cells" must be an array');
+      for (const [i, cell] of (Array.isArray(v.cells) ? v.cells : []).entries()) {
+        const at = `validation.cells[${i}]`;
+        req(isPlainObject(cell), `${at} must be an object`);
+        noUnknownFields(cell, 'validation.cells[]', at);
+        req(isText(cell?.cell), `${at}.cell must be a string`);
+        req(typeof cell?.result === 'boolean', `${at}.result must be true or false`);
+        for (const k of ['run_at', 'note']) {
+          req(cell?.[k] === undefined || isText(cell[k]), `${at}.${k} must be a string`);
+        }
+      }
     }
   }
 

@@ -38,6 +38,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
+          cache: npm
+      # The dev dependencies come from the committed lock file; the harness itself needs none.
+      - run: npm ci
       # A glob, not the directory: Node 24 treats a bare directory argument as a module.
       - run: node --test test/*.test.mjs
       - run: node bin/bench.mjs validate

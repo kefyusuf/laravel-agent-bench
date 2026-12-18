@@ -19,11 +19,14 @@
   "bin": {
     "bench": "bin/bench.mjs"
   },
+  "devDependencies": {
+    "ajv": "8.20.0"
+  },
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "validate": "node bin/bench.mjs validate",
     "docker:build": "docker compose build bench",
-    "docker:test": "docker compose run --rm bench node --test test/*.test.mjs",
+    "docker:test": "docker compose run --rm bench sh -c \"npm ci --no-audit --no-fund && node --test test/*.test.mjs\"",
     "docker:validate": "docker compose run --rm bench node bin/bench.mjs validate",
     "docker:vendor": "docker compose run --rm bench node bin/bench.mjs vendor:prepare",
     "docker:gate": "docker compose run --rm bench node bin/bench.mjs validate --dynamic"

@@ -59,7 +59,9 @@ docs/                       format spec, authoring guide, architecture, review c
 
 ## Requirements
 
-- **Harness:** Node.js ≥ 22 (no npm packages; `.nvmrc` has the version CI uses). Git is used for patching and diffs.
+- **Harness:** Node.js ≥ 22 and npm. The harness itself imports no npm package; the tests
+  use a few dev dependencies, installed with `npm install` once per checkout. `.nvmrc` has
+  the Node version CI uses. Git is used for patching and diffs.
 - **Scenario execution:** PHP ≥ 8.2, Composer ≥ 2. Scenarios run Laravel with the
   sqlite / array / database drivers. Two scenarios (`redis-cluster-crossslot`,
   `reservation-race`) additionally need the Redis services below and the `redis` PHP
@@ -96,6 +98,7 @@ host `redis`). The `redis-cluster-crossslot` scenario needs the real 3-master cl
 
 ```bash
 # 0. structural validation (no PHP needed)
+npm install                   # once per checkout: the dev dependencies the tests use
 npm test                      # harness unit tests
 node bin/bench.mjs validate   # all scenario manifests, inventories, patch applicability
 

@@ -6,11 +6,11 @@ import { fileURLToPath } from 'node:url';
 import { discoverScenarios } from '../src/scenarios.mjs';
 import { CLOSED_SECTIONS, REQUIRED_FIELDS } from '../src/schema.mjs';
 
-// No JSON Schema engine runs in CI: the harness has no dependencies. These tests read the
-// schema as data and keep it and the hand-written validator describing the same contract:
-// the same required fields, the same fields in each closed section, and no committed
-// manifest outside what the schema declares. Types and the three manifest forms (oneOf)
-// are not checked here. To run an engine over the manifests, see docs/FORMAT.md.
+// These tests read the schema as data and keep it and the hand-written validator describing
+// the same contract: the same required fields, the same fields in each closed section, and no
+// committed manifest outside what the schema declares. They need no engine, so they run
+// wherever the harness runs. The half that needs one, types and the three manifest forms
+// included, is test/schema-engine.test.mjs.
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const bench = JSON.parse(fs.readFileSync(path.join(root, 'bench.json'), 'utf8'));
