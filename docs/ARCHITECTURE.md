@@ -101,6 +101,9 @@ evaluation and harness self-tests share one code path.
 | Hidden test fails a *legitimate* alternative fix | high | distractors + review step "run one alternative fix"; assertion messages state the invariant, not the mechanism | semi-subjective; human review required |
 | Prompt leakage of grading fields | high | single prompt builder + leak unit test | low |
 | Tampering (agent edits tests/config to pass) | medium | hash manifest, `tampered` verdict | agent could game business logic in unseen ways — inherent to benchmarking |
+| A rebuild on another day yields another PHP, Composer, Redis or agent CLI | medium | base images pinned by digest, installed versions pinned by build argument; `test/docker-pins.test.mjs` | pins move by hand; each move is a rebuild and a gate run |
+| The bench container runs as root | medium | the image declares the unprivileged user `bench`, and compose starts the service as it | on Linux a bind mount needs matching `BENCH_UID` / `BENCH_GID`; a volume from before the change needs a one-time `chown` |
+| CI starts Redis and proceeds before it is usable | medium | healthchecks: `ping` for `redis`, `cluster_state:ok` for each cluster node; `docker compose up --wait` waits on them | a node that is up but leaves the cluster reports unhealthy until the cluster recovers |
 | Base skeleton drift from upstream Laravel | medium | skeleton mirrored from verified upstream files; dynamic gate catches breakage on every CI run | none beyond CI coverage |
 | Patch drift after snapshot edits | medium | regenerate-from-spec workflow + `git apply --check` | low |
 | Harness summary parsing breaks on phpunit output changes | low | JUnit-style robust regex + unparsed fallback flagged in reports | cosmetic |

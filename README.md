@@ -125,14 +125,22 @@ Verdicts: `pass` · `fail-visible` · `fail-hidden` · `no-change` · `tampered`
 ## Running agents
 
 The image ships the OpenAI Codex CLI so real agents can be graded in-container (grading
-needs PHP; the agent needs its auth). Mount your codex auth and pass the agent command:
+needs PHP; the agent needs its auth). Mount your codex credential and pass the agent
+command. The container runs as the unprivileged user `bench`, so the CLI's state
+directory is `/home/bench/.codex`:
 
 ```bash
-docker compose run --rm -v "$HOME/.codex:/root/.codex" bench \
+docker compose run --rm -v "$HOME/.codex/auth.json:/home/bench/.codex/auth.json" bench \
   node bin/bench.mjs run --scenario webhook-payout-idempotency --cell laravel-13 \
   --agent 'codex exec -C {{workspace}} --dangerously-bypass-approvals-and-sandbox \
            --skip-git-repo-check --color never "$(cat {{prompt}})"'
 ```
+
+Mounting the whole `~/.codex` directory instead works on Linux, where the files keep their
+owner and the container can be run as that owner (`BENCH_UID`, `BENCH_GID`, below). On
+Docker Desktop for Windows, a file with a private ACL, `config.toml` among them, is
+root-only inside the container; mount `auth.json` alone and pass settings on the command
+line.
 
 Notes:
 
@@ -152,6 +160,40 @@ Notes:
   downstream scoring.
 - Prefer a host-side agent? See `examples/codex-agent-host.mjs` (materialize → agent on
   host → `bench run --patch`).
+
+### The runner image
+
+`docker/Dockerfile` builds on images pinned by digest (`php`, `composer`, `node`), with the
+tag beside each digest. The Redis images in `docker-compose.yml` are pinned the same way.
+What is installed on top of the base images is pinned by build argument:
+`PECL_REDIS_VERSION` and `CODEX_VERSION`. To move any of them, look the new digest or
+version up, replace it together with its tag, rebuild and run the gate:
+
+```bash
+docker buildx imagetools inspect php:8.3-cli-bookworm --format '{{.Manifest.Digest}}'
+```
+
+The harness runs in the container as the unprivileged user `bench`, uid and gid 1000 by
+default, and compose starts the service as the same ids. On Linux, build and run as your
+own ids so that the checkout stays writable and a mounted credential stays readable:
+
+```bash
+BENCH_UID=$(id -u) BENCH_GID=$(id -g) docker compose build bench
+```
+
+A named volume that predates the unprivileged user is owned by root. Hand it over once:
+
+```bash
+docker compose run --rm --user root bench chown -R bench:bench /app/var /tmp/composer-cache
+```
+
+A Redis service is healthy only once it can do its job: `redis` once it answers `ping`,
+each cluster node once the cluster reports `ok`. `docker compose up --wait` therefore
+returns only when the service is usable.
+
+`test/docker-pins.test.mjs` fails when an image reference loses its digest, an installed
+version loses its pin, the `USER` instruction goes missing, or a Redis healthcheck stops
+guarding usability.
 
 ### Baseline score
 
