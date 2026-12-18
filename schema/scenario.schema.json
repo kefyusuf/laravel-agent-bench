@@ -22,7 +22,7 @@
     "public_surface",
     "artifacts"
   ],
-  "oneOf": [
+  "anyOf": [
     { "required": ["intentional_defect"], "properties": { "intentional_defect": true } },
     { "required": ["intentional_defects"], "properties": { "intentional_defects": true } },
     {
@@ -30,12 +30,34 @@
       "properties": {
         "task": {
           "type": "object",
-          "properties": { "kind": { "const": "build" }, "feature_spec": true },
-          "required": ["feature_spec"]
+          "required": ["feature_spec"],
+          "properties": { "kind": { "const": "build" }, "feature_spec": { "type": "string", "minLength": 40 } }
         }
       }
     }
   ],
+  "not": {
+    "required": ["intentional_defect", "intentional_defects"],
+    "properties": { "intentional_defect": true, "intentional_defects": true }
+  },
+  "if": {
+    "required": ["task"],
+    "properties": {
+      "task": {
+        "type": "object",
+        "required": ["kind"],
+        "properties": { "kind": { "const": "build" } }
+      }
+    }
+  },
+  "then": {
+    "not": {
+      "anyOf": [
+        { "required": ["intentional_defect"], "properties": { "intentional_defect": true } },
+        { "required": ["intentional_defects"], "properties": { "intentional_defects": true } }
+      ]
+    }
+  },
   "additionalProperties": false,
   "properties": {
     "schema": { "const": 1 },
@@ -120,8 +142,7 @@
         "kind": { "enum": ["fix", "build"] },
         "feature_spec": {
           "type": "string",
-          "minLength": 40,
-          "description": "Precise, testable specification of the feature to implement (build tasks only)."
+          "description": "Precise, testable specification of the feature to implement. Required, and at least 40 characters, for build tasks; not used by fix tasks."
         }
       }
     },
@@ -175,6 +196,7 @@
       "properties": {
         "solution": {
           "type": "string",
+          "minLength": 1,
           "description": "Workspace-relative path (from the scenario dir) of the reference patch."
         },
         "distractors": {

@@ -3,18 +3,13 @@
 Version 1. The contract is the hand-written validator in
 [`src/schema.mjs`](../src/schema.mjs), run by `bench validate`. The JSON Schema at
 [`schema/scenario.schema.json`](../schema/scenario.schema.json) mirrors it for editors and
-tooling; `test/schema-conformance.test.mjs` keeps the two agreed on which fields are
-required and on which fields each section accepts.
+tooling. `npm test` keeps the two from drifting apart: `test/schema-engine.test.mjs` runs a
+JSON Schema engine (Ajv, a dev dependency) and the validator over the same documents and
+expects the same verdict on each, and checks that every committed manifest passes the schema.
+`test/schema-conformance.test.mjs` does the part that needs no engine.
 
-No JSON Schema engine runs in CI, because the harness has no dependencies. To check every
-manifest against the schema with one, without adding anything to the repository:
-
-```
-npx ajv-cli@5 validate --spec=draft2020 -s schema/scenario.schema.json -d "scenarios/*/*/scenario.json"
-```
-
-The schema does not list matrix cells. `laravel` entries are checked against `bench.json`
-by the validator.
+The schema does not list matrix cells and knows no directory names. `laravel` entries and
+the `id` are checked against `bench.json` and the directory by the validator alone.
 
 ## Directory layout
 
