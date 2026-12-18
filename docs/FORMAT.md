@@ -32,7 +32,7 @@ Rules:
   base file at materialization (used for `routes/web.php`, `bootstrap/app.php`,
   `phpunit.xml`, `app/Models/User.php`, …).
 - Scenarios **must not** add composer dependencies. The base ships `laravel/framework`,
-  `phpunit`, and `fakerphp/faker` — nothing else.
+  `phpunit`, `fakerphp/faker` and `mockery/mockery` — nothing else.
 
 ## The manifest
 

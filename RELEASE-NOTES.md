@@ -6,7 +6,7 @@ invariants.
 
 ## Contents
 
-- **17 scenarios** across 12 families, all dynamically validated (RED/GREEN/DISTRACTOR
+- **18 scenarios** across 12 families, all dynamically validated (RED/GREEN/DISTRACTOR
   gate, 8/6 steps green per cell) on both matrix cells (Laravel 13 × PHP 8.3/8.4,
   Laravel 12 × PHP 8.2/8.3):
   - 14 single-defect find-and-fix scenarios (queues, eloquent, auth, cache, config,
@@ -44,7 +44,13 @@ Every scenario passes its own mutation-style gate: broken snapshot → visible s
 distractor (plausible-but-wrong fix) → visible green, hidden red. CI runs the gate on
 every push across the PHP/Laravel matrix.
 
-# v0.1.2 — 2026-11-07
+# v0.1.1 — 2026-11-15
+
+- **Two new scenarios (18 -> 20)**, both validated on both matrix cells:
+  `scheduler-overlap` (console/scheduler-overlap, difficulty 4) and `double-refund`
+  (queues/failed-jobs, difficulty 4).
+
+# v0.1.2 — 2026-11-15
 
 - **Statistical protocol**: `bench run-all --runs N` — each scenario graded N times;
   score tables render pass-rates per scenario (`3/3`, `1/3`, `0/3`) with totals over
@@ -56,6 +62,7 @@ every push across the PHP/Laravel matrix.
   redis-cluster-crossslot (2/3).
 - **Harness**: report command (+unit tests), `--model` pinning recorded in evidence,
   multi-run report cells.
+
 # v0.1.3 — 2026-11-16
 
 - **Private cohorts (held-out mechanism)**: every scenario-consuming command accepts
@@ -68,6 +75,7 @@ every push across the PHP/Laravel matrix.
   offset semantics). Validated 6/6 on both cells.
 - **Diagnosis mode rollout**: diagnosis_keywords on 19/20 scenarios (multi-defect
   excluded by design); sample sweeps with judge recorded.
+
 # v0.1.4 — 2026-11-18
 
 - **Scale: 21 -> 31 validated scenarios** (10 new, every one passing the full
