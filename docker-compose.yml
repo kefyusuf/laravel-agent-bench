@@ -8,7 +8,8 @@ services:
   # The repo is bind-mounted; `var/` is shadowed by a named volume so that the
   # vendor cache and per-run workspaces live on the container filesystem —
   # materializing a workspace copies ~12k vendor files, which is prohibitively
-  # slow through a Windows bind mount. Reset with: docker compose down -v
+  # slow through a Windows bind mount. The committed gate reports are mounted
+  # back over it, see below. Reset with: docker compose down -v
   bench:
     build:
       context: .
@@ -27,6 +28,11 @@ services:
     volumes:
       - .:/app
       - bench-var:/app/var
+      # The volume above hides the checkout's var/, gate reports included. `bench report` and
+      # the test that compares its output with the README read them there, so mount the
+      # checkout's directory over the volume's. A run written here from the container lands
+      # in the checkout, ready to commit.
+      - ./var/gate-reports:/app/var/gate-reports
       - composer-cache:/tmp/composer-cache
     environment:
       BENCH_COMPOSER: composer
