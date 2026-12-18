@@ -3,6 +3,15 @@
   "version": "0.1.4",
   "private": true,
   "description": "A benchmark that evaluates coding agents on real-world Laravel engineering: subtle defects that pass visible tests but violate production invariants.",
+  "license": "MIT",
+  "homepage": "https://github.com/kefyusuf/laravel-agent-bench#readme",
+  "bugs": {
+    "url": "https://github.com/kefyusuf/laravel-agent-bench/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kefyusuf/laravel-agent-bench.git"
+  },
   "type": "module",
   "engines": {
     "node": ">=22"

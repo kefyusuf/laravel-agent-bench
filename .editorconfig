@@ -1,0 +1,24 @@
+# EditorConfig — https://editorconfig.org
+#
+# The style the repository already has. Every tracked text file is LF and indented with
+# spaces; the harness and the configuration files indent by two, PHP and the files that
+# mirror Laravel's by four.
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{js,mjs,cjs,json,yml,yaml}]
+indent_size = 2
+
+[*.{php,xml,in}]
+indent_size = 4
+
+# A context line of a patch is a single space, and Markdown uses two for a line break.
+[*.{patch,md}]
+trim_trailing_whitespace = false
