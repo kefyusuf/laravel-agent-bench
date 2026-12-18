@@ -1,9 +1,10 @@
 {
-  "$comment": "Harness configuration. Matrix cells are the only place where framework/phpunit/php constraints are defined; scenarios reference cells by constraint string.",
+  "$comment": "Harness configuration. Matrix cells are the only place where framework/phpunit/php constraints are defined; scenarios reference cells by constraint string. `phpPlatform` is the PHP version a cell's lock file (paths.locks/<cell>/composer.lock) is resolved for: the oldest the cell runs on.",
   "paths": {
     "scenarios": "scenarios",
     "base": "stubs/base",
     "schema": "schema/scenario.schema.json",
+    "locks": "stubs/locks",
     "var": "var"
   },
   "matrix": [
@@ -12,6 +13,7 @@
       "laravel": "^13.0",
       "php": "^8.3",
       "phpunit": "^12.5.12",
+      "phpPlatform": "8.3.0",
       "tier": "active"
     },
     {
@@ -19,6 +21,7 @@
       "laravel": "^12.0",
       "php": "^8.2",
       "phpunit": "^11.5.50",
+      "phpPlatform": "8.2.0",
       "tier": "security"
     }
   ],

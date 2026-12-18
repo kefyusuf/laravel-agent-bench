@@ -29,13 +29,21 @@ export function hashFile(absPath) {
   return createHash('sha256').update(readFileSync(absPath)).digest('hex');
 }
 
-/** Render the parameterized composer.json from the base stub for a matrix cell. */
+/**
+ * Render the parameterized composer.json from the base stub for a matrix cell.
+ * A cell with `phpPlatform` pins the PHP version Composer resolves the lock file for, so
+ * that the lock does not depend on the PHP that happens to generate it.
+ */
 export function renderComposerJson(baseDir, cell) {
   const template = readFileSync(path.join(baseDir, 'composer.json.in'), 'utf8');
-  return template
+  const rendered = template
     .replaceAll('%%LARAVEL%%', cell.laravel)
     .replaceAll('%%PHPUNIT%%', cell.phpunit)
     .replaceAll('%%PHP%%', cell.php);
+  if (!cell.phpPlatform) return rendered;
+  const manifest = JSON.parse(rendered);
+  manifest.config = { ...manifest.config, platform: { ...manifest.config?.platform, php: cell.phpPlatform } };
+  return `${JSON.stringify(manifest, null, 4)}\n`;
 }
 
 /**
