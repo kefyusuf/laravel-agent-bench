@@ -50,6 +50,7 @@ scenarios/<area>/<id>/      one defect per directory
   snapshot/                 the app code the agent receives
   hidden/                   hidden tests, injected only at grade time
   patches/                  reference solution + distractor patches
+stubs/locks/<cell>/         composer.json + composer.lock: the dependencies a cell installs from
 src/, bin/                  zero-dependency Node harness (runs scenarios; never ships to agents)
 docs/                       format spec, authoring guide, architecture, review checklist
 .github/workflows/          CI: structural + dynamic (RED/GREEN/DISTRACTOR) gates
@@ -95,14 +96,17 @@ it is reachable from the bench container as host `redis`). The
 npm test                      # harness unit tests
 node bin/bench.mjs validate   # all scenario manifests, inventories, patch applicability
 
-# 1. build the vendor cache per matrix cell (requires PHP + Composer)
+# 1. build the vendor cache per matrix cell (requires PHP + Composer); installs exactly
+#    what stubs/locks/<cell>/composer.lock pins and refuses a missing or stale lock
 node bin/bench.mjs vendor:prepare
 
 # 2. dynamic validation: the benchmark's own quality gate
 #    broken→visible green/hidden red · +solution→all green · +distractor→hidden red
 node bin/bench.mjs validate --dynamic
+#    add --json --out <file> to keep the per-scenario gate report as JSON (CI uploads one per cell)
+node bin/bench.mjs validate --dynamic --json --out dynamic-report.json
 
-# 3. list scenarios, read the exact agent prompt
+# 3. list scenarios, read the exact agent prompt (`bench --help` shows every command and flag)
 node bin/bench.mjs list
 node bin/bench.mjs prompt --scenario webhook-payout-idempotency
 
@@ -145,6 +149,25 @@ send no credentials: against a Redis that asks for a password, `redis` reports t
 server's answer to `PING` instead of `+PONG`. For `mysql` and `postgres` only the extension
 is checked; where the server runs is left to the first scenario that needs one.
 
+## Locked dependencies
+
+Each matrix cell installs from a committed lock file. `stubs/locks/<cell>/composer.json` is
+the manifest the cell renders to, and the `composer.lock` beside it is all that
+`bench vendor:prepare` installs: nothing is resolved when a vendor cache is built, so a
+checkout and its release tag run against the same Laravel and PHPUnit releases. A
+dynamic-gate report records the versions it ran against under `dependencies`.
+
+To move to newer releases:
+
+```bash
+docker compose run --rm bench node bin/bench.mjs vendor:lock     # or --cell <id>
+npm run docker:gate                                               # the gate on the new closure
+```
+
+Commit the whole diff under `stubs/locks/`: that diff is the dependency bump under
+review. Do not edit a lock by hand. `bench vendor:prepare` refuses a cell whose lock is
+missing, was generated from another `composer.json`, or does not satisfy it.
+
 ## Running agents
 
 The image ships the OpenAI Codex CLI so real agents can be graded in-container (grading
@@ -164,7 +187,8 @@ Notes:
   container (nested user namespaces), which is why `--dangerously-bypass-approvals-and-sandbox`
   is used — the Docker container is the outer sandbox, and the harness's tamper checks
   and hidden tests are the graded boundary.
-- **Private cohorts:** every scenario-consuming command accepts `--scenarios-dir <path>`
+- **Private cohorts:** every scenario-consuming command (`list`, `prompt`, `materialize`,
+  `validate`, `run`, `run-all`, `diagnose`, `report`) accepts `--scenarios-dir <path>`
   — operators can evaluate against private scenario directories that are never
   published (see docs/EVALUATION-PROTOCOL.md for the release-comparability and
   rotation policy).
