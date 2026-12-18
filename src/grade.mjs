@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { applyPatch, extractPatch, materializeWorkspace, tamperCheck } from './materialize.mjs';
 import { buildPrompt } from './prompt.mjs';
 import { parseSummary, runPhpunit, tail } from './phpunit.mjs';
+import { runPreflight } from './preflight.mjs';
 
 /** var/vendor/<cell.id> if built, else null. */
 export function resolveVendorDir(cfg, cell) {
@@ -33,8 +34,9 @@ function looksExecuted(parsed) {
  * Full grading flow for one scenario in one matrix cell.
  * Provide exactly one of: agentCmd (command with {{workspace}} / {{prompt}} placeholders) or patchFile.
  * The workspace is removed unless keep=true.
+ * `preflight` checks the services the scenario requires; tests pass a stand-in for it.
  */
-export function runGrade({ cfg, scenario, cell, workspacesRoot, agentCmd = null, patchFile = null, keep = false }) {
+export function runGrade({ cfg, scenario, cell, workspacesRoot, agentCmd = null, patchFile = null, keep = false, preflight = (requires) => runPreflight(requires) }) {
   const doc = scenario.doc;
   const pid = process.pid;
   const ws = path.join(workspacesRoot, `${scenario.id}--${cell.id}--${pid}`);
@@ -47,9 +49,20 @@ export function runGrade({ cfg, scenario, cell, workspacesRoot, agentCmd = null,
     agent: null,
     visible: null,
     hidden: null,
+    preflight: null,
   };
 
   try {
+    // A missing service is an infrastructure error, not a failed fix. It is checked before
+    // anything is graded, so the agent is neither started nor charged for a run. The check
+    // starts no probe when the scenario requires nothing.
+    const check = preflight(doc.requires ?? []);
+    if (doc.requires?.length) result.preflight = check;
+    if (!check.ok) {
+      result.error = check.error;
+      return result;
+    }
+
     const vendorDir = resolveVendorDir(cfg, cell);
     const manifest = materializeWorkspace({
       baseDir: path.join(cfg._root, cfg.paths.base),
