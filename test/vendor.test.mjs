@@ -29,8 +29,9 @@ afterEach(() => {
   fx.cleanup();
 });
 
-/** Run a composer command the way the harness does, with extra variables for the stand-in. */
-const run = (extraEnv = {}) => (command, args, cwd) => spawnSync(command, args, {
+/** Run a composer command the way the harness does, with extra variables for the stand-in:
+ * one command string through the shell, never a command plus an argument list. */
+const run = (extraEnv = {}) => (command, args, cwd) => spawnSync([command, ...args].join(' '), {
   cwd,
   shell: true,
   encoding: 'utf8',
