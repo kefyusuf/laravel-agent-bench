@@ -13,10 +13,12 @@ scenarios/* ──► src/scenarios.mjs (discovery, inventory)
                  src/prompt.mjs  (PROMPT.md builder)          ◄── grading-field firewall
                  src/materialize.mjs (base+overlay → git workspace, tamper manifest)
                  src/phpunit.mjs (php/phpunit invocation, summary parsing)
+                 src/vendor.mjs  (lock files per cell; vendor cache installed from the lock)
                  src/validate.mjs (structural + dynamic RED/GREEN/DISTRACTOR gate)
                  src/grade.mjs   (agent run | patch apply → tamper check → visible → hidden)
                               │
 stubs/base/ ──► materializer ─┴─► var/workspaces (ephemeral, gitignored)
+stubs/locks/<cell>/ ──► src/vendor.mjs ──► var/vendor/<cell> (installed from the lock, never resolved)
 scripts/gen-*.mjs ──► scenarios/*/patches/*.patch (generated artifacts, never hand-edited)
 ```
 
@@ -93,6 +95,11 @@ Grading accepts an agent command (`--agent`, with `{{workspace}}`/`{{prompt}}`
 placeholders, run through the shell) or a pre-made patch (`--patch`), so offline
 evaluation and harness self-tests share one code path.
 
+Before anything is graded, the services a scenario declares in `requires` are checked
+(`src/preflight.mjs`), with the PHP that runs the tests. A missing service ends the run
+as `error` before the agent is started, so an infrastructure problem is never recorded as
+a failed fix. The README lists each `requires` value with its check.
+
 ## Risk map
 
 | Risk | Severity | Mitigation | Residual |
@@ -106,11 +113,13 @@ evaluation and harness self-tests share one code path.
 | Harness summary parsing breaks on phpunit output changes | low | JUnit-style robust regex + unparsed fallback flagged in reports | cosmetic |
 | Windows/Unix path & CRLF differences | medium | `core.autocrlf=false` in workspaces; POSIX-style relative paths in inventory | dynamic gate runs on Linux CI only today |
 | phpunit major-version XML incompatibility across cells | low | phpunit.xml mirrors upstream 12.x skeleton (validated compatible with phpunit 11 and 12) | watch future phpunit 13 |
+| A scenario's outcome drifts with an upstream patch release | high | lock file per matrix cell under `stubs/locks/`; `vendor:prepare` installs from it and refuses a missing or stale lock; gate reports record the versions they ran | the lock is moved by `vendor:lock`, and that diff needs review |
 
 ## Grading protocol
 
 ```
 run --scenario X (--agent CMD | --patch F):
+  service check (declared in `requires`)   missing service ⇒ error; the agent is not started
   materialize agent workspace (visible only) + write PROMPT.md        [manifest kept in memory]
   → run agent (or apply patch)
   → tamper check #1 (in-memory manifest hashes)
@@ -127,4 +136,6 @@ run --scenario X (--agent CMD | --patch F):
 `no-change` is a fail: a scenario exists because the broken state is production-broken
 even though its tests are green. Anti-cheat behaviour is covered by `test/grade.test.mjs`
 (commit capture, manifest-rewrite detection, zero-test rejection, cleanup semantics) via
-a fake phpunit binary — no PHP required.
+a fake phpunit binary — no PHP required. The service check is covered by
+`test/preflight.test.mjs`, `test/grade.test.mjs` and `test/validate.test.mjs` against a
+stand-in for the probe.

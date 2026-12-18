@@ -11,6 +11,11 @@ comparable numbers. Always record the tag (or commit) next to every score.
 
 A release tag **freezes the eval set**: the scenario index, hidden tests, distractors
 and difficulty column at that tag are the cohort that tag's score tables describe.
+Since the lock files under `stubs/locks/` were committed, the tag freezes the dependency
+closure as well: each matrix cell installs from its lock, and a dynamic-gate report
+records the Laravel and PHPUnit versions it ran against. Score tables up to v0.1.4
+predate the lock files; the closures they ran on were resolved from the same constraints
+on the day the vendor cache was built, and were not recorded.
 The current frozen cohort is **v0.1.4** (31 scenarios). Every score table must state
 its tag and its evidence directory; a table that cannot name both is not a result.
 
@@ -37,7 +42,8 @@ directories**:
      --agent 'codex exec -C {{workspace}} ...'
    ```
 
-   `validate`, `validate --dynamic`, `run` and `diagnose` accept the same flag.
+   `validate`, `run-all`, `run`, `diagnose`, `materialize`, `prompt`, `list` and `report`
+   accept the same flag.
 3. The private scenarios use the same manifest schema, the same base skeleton and the
    same gate — nothing about the harness changes.
 
