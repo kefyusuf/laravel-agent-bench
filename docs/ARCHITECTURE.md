@@ -13,10 +13,12 @@ scenarios/* ──► src/scenarios.mjs (discovery, inventory)
                  src/prompt.mjs  (PROMPT.md builder)          ◄── grading-field firewall
                  src/materialize.mjs (base+overlay → git workspace, tamper manifest)
                  src/phpunit.mjs (php/phpunit invocation, summary parsing)
+                 src/vendor.mjs  (lock files per cell; vendor cache installed from the lock)
                  src/validate.mjs (structural + dynamic RED/GREEN/DISTRACTOR gate)
                  src/grade.mjs   (agent run | patch apply → tamper check → visible → hidden)
                               │
 stubs/base/ ──► materializer ─┴─► var/workspaces (ephemeral, gitignored)
+stubs/locks/<cell>/ ──► src/vendor.mjs ──► var/vendor/<cell> (installed from the lock, never resolved)
 scripts/gen-*.mjs ──► scenarios/*/patches/*.patch (generated artifacts, never hand-edited)
 ```
 
@@ -106,6 +108,7 @@ evaluation and harness self-tests share one code path.
 | Harness summary parsing breaks on phpunit output changes | low | JUnit-style robust regex + unparsed fallback flagged in reports | cosmetic |
 | Windows/Unix path & CRLF differences | medium | `core.autocrlf=false` in workspaces; POSIX-style relative paths in inventory | dynamic gate runs on Linux CI only today |
 | phpunit major-version XML incompatibility across cells | low | phpunit.xml mirrors upstream 12.x skeleton (validated compatible with phpunit 11 and 12) | watch future phpunit 13 |
+| A scenario's outcome drifts with an upstream patch release | high | lock file per matrix cell under `stubs/locks/`; `vendor:prepare` installs from it and refuses a missing or stale lock; gate reports record the versions they ran | the lock is moved by `vendor:lock`, and that diff needs review |
 
 ## Grading protocol
 
