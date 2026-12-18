@@ -66,3 +66,44 @@ test('classToWorkspacePath maps App and Database namespaces', () => {
   assert.equal(classToWorkspacePath('Database\\Factories\\UserFactory').replaceAll('\\', '/'), 'database/factories/UserFactory.php');
   assert.equal(classToWorkspacePath('Other\\Thing'), null);
 });
+
+const defect = () => ({ summary: 'x', location: ['app/Jobs/SomeJob.php'], root_cause: 'x', why_it_looks_correct: 'x' });
+const buildTask = () => ({ kind: 'build', feature_spec: 'x'.repeat(40) });
+
+// The same rows are run through the JSON Schema with an engine; see docs/FORMAT.md.
+test('a manifest carries one defect, several defects, or a build task', () => {
+  const rows = [
+    ['several defects', true, (d) => { delete d.intentional_defect; d.intentional_defects = [defect(), defect()]; }],
+    ['a build task', true, (d) => { delete d.intentional_defect; d.task = buildTask(); }],
+    ['a fix task next to a defect', true, (d) => { d.task = { kind: 'fix' }; }],
+    ['no defect and no task', false, (d) => { delete d.intentional_defect; }],
+    ['one defect and several defects', false, (d) => { d.intentional_defects = [defect(), defect()]; }],
+    ['a build task that also has a defect', false, (d) => { d.task = buildTask(); }],
+    ['a build task without a feature_spec', false, (d) => { delete d.intentional_defect; d.task = { kind: 'build' }; }],
+    ['a fix task without a defect', false, (d) => { delete d.intentional_defect; d.task = { kind: 'fix' }; }],
+  ];
+  for (const [name, accepted, change] of rows) {
+    const doc = validDoc();
+    change(doc);
+    const errors = validateScenarioDocument(doc, { dirName: 'some-scenario', knownCells });
+    assert.equal(errors.length === 0, accepted, `${name}: ${errors.join('; ')}`);
+  }
+});
+
+test('unknown fields inside a closed section are rejected', () => {
+  const rows = [
+    ['intentional_defect', (d) => { d.intentional_defect.typo = 1; }],
+    ['intentional_defects[1]', (d) => { delete d.intentional_defect; d.intentional_defects = [defect(), { ...defect(), typo: 1 }]; }],
+    ['task', (d) => { d.task = { kind: 'fix', typo: 1 }; }],
+    ['public_surface', (d) => { d.public_surface.typo = []; }],
+    ['artifacts', (d) => { d.artifacts.typo = 'x'; }],
+    ['validation', (d) => { d.validation = { typo: true }; }],
+    ['validation.cells[0]', (d) => { d.validation = { cells: [{ cell: 'laravel-13', result: true, typo: 1 }] }; }],
+  ];
+  for (const [section, change] of rows) {
+    const doc = validDoc();
+    change(doc);
+    const errors = validateScenarioDocument(doc, { dirName: 'some-scenario', knownCells });
+    assert.ok(errors.some((e) => e.includes('unknown field') && e.includes(`${section}.typo`)), `${section}: ${errors.join('; ')}`);
+  }
+});
