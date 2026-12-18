@@ -22,6 +22,7 @@ Read in this order before opening a PR:
 # author it under scenarios/<area>/<id>/ (see FORMAT.md), then:
 npm install                                      # once per checkout: the dev dependencies the tests use
 npm test                                         # harness tests (or: npm run docker:test)
+npm run lint                                     # ESLint: the recommended rules and the code style
 node bin/bench.mjs validate                      # structural (no PHP needed)
 npm run docker:vendor                            # once per machine: installs each cell from its lock file
 npm run docker:gate                              # dynamic gate, both matrix cells
@@ -46,6 +47,14 @@ Development tools are `devDependencies`, each pinned to one exact version and re
 `package-lock.json`. `npm install` once, then `npm test`; CI runs `npm ci`. To add or move
 one, change the version in `package.json`, run `npm install`, and commit both files.
 Dependabot opens a PR when a newer release is out.
+
+## Code style
+
+`npm run lint` runs ESLint with the recommended rules and nineteen rules on quotes,
+indentation and spacing, the style the code already had; CI runs it on every PR.
+`.editorconfig` says the same for editors. There is no formatter: the layout stays the
+authors', long lines included. `npm run test:coverage` runs the tests again and prints
+line and branch coverage per file; CI prints it once, on Node 24.
 
 ## Updating dependencies
 

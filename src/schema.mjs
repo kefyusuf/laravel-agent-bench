@@ -58,8 +58,8 @@ export function validateScenarioDocument(doc, { dirName, knownCells }) {
   }
 
   if (doc.diagnosis_keywords !== undefined) {
-    req(Array.isArray(doc.diagnosis_keywords) && doc.diagnosis_keywords.length >= 1
-      && doc.diagnosis_keywords.every((k) => typeof k === 'string' && k.length > 0),
+    req(Array.isArray(doc.diagnosis_keywords) && doc.diagnosis_keywords.length >= 1 &&
+      doc.diagnosis_keywords.every((k) => typeof k === 'string' && k.length > 0),
     '"diagnosis_keywords" must be a non-empty array of non-empty strings');
   }
 
@@ -166,8 +166,8 @@ export function validateScenarioDocument(doc, { dirName, knownCells }) {
   }
 
   if (doc.safe_fix_constraints !== undefined) {
-    req(Array.isArray(doc.safe_fix_constraints) && doc.safe_fix_constraints.length >= 2
-      && doc.safe_fix_constraints.every((s) => typeof s === 'string'),
+    req(Array.isArray(doc.safe_fix_constraints) && doc.safe_fix_constraints.length >= 2 &&
+      doc.safe_fix_constraints.every((s) => typeof s === 'string'),
     '"safe_fix_constraints" must be an array of at least 2 strings');
   }
 
@@ -191,8 +191,8 @@ export function validateScenarioDocument(doc, { dirName, knownCells }) {
     if (a && typeof a === 'object') {
       req(typeof a.solution === 'string' && a.solution.length > 0, 'artifacts.solution is required');
       if (a.distractors !== undefined) {
-        req(Array.isArray(a.distractors) && a.distractors.length >= 1
-          && a.distractors.every((s) => typeof s === 'string'),
+        req(Array.isArray(a.distractors) && a.distractors.length >= 1 &&
+          a.distractors.every((s) => typeof s === 'string'),
         'artifacts.distractors must be an array of at least 1 path string');
       }
       noUnknownFields(a, 'artifacts', 'artifacts');

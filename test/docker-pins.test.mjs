@@ -19,7 +19,7 @@ function serviceBlock(compose, name) {
   const start = compose.indexOf(`\n  ${name}:`);
   assert.ok(start >= 0, `docker-compose.yml has no service "${name}"`);
   const rest = compose.slice(start + 1);
-  const next = rest.slice(1).search(/\n  \S/);
+  const next = rest.slice(1).search(/\n {2}\S/);
   return next === -1 ? rest : rest.slice(0, next + 1);
 }
 

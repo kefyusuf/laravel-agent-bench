@@ -105,8 +105,8 @@ export function buildScoreTable(runsDir, scenariosDir = null) {
       if (verdicts.length === 1) {
         return verdicts[0] === 'pass' ? '✅ pass'
           : verdicts[0] === 'fail-hidden' ? '❌ fail-hidden'
-          : verdicts[0] === 'fail-visible' ? '❌ fail-visible'
-          : '· ' + verdicts[0];
+            : verdicts[0] === 'fail-visible' ? '❌ fail-visible'
+              : '· ' + verdicts[0];
       }
       if (passes === verdicts.length) return `✅ ${rate}`;
       if (passes === 0) return `❌ ${rate}`;

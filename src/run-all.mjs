@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { discoverScenarios } from './scenarios.mjs';
-import { runGrade, resolveVendorDir } from './grade.mjs';
+import { runGrade } from './grade.mjs';
 
 /**
  * Run one agent command against every scenario on one matrix cell and aggregate.

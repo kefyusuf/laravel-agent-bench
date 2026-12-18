@@ -16,7 +16,7 @@ const FAKE_COMPOSER = [
   "if (args[0] === 'validate') process.exit(lock && process.env.FAKE_COMPOSER_VALIDATE !== 'out-of-date' ? 0 : 2);",
   "if (args[0] === 'update') fs.writeFileSync('composer.lock', JSON.stringify({ locked: 'by update' }));",
   "if (args[0] === 'install') {",
-  "  if (!lock) process.exit(1);",
+  '  if (!lock) process.exit(1);',
   "  fs.mkdirSync('vendor/composer', { recursive: true });",
   "  fs.writeFileSync('vendor/composer/installed.json', JSON.stringify({ packages: [",
   "    { name: 'laravel/framework', version: 'v13.0.0' },",
