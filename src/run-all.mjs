@@ -8,8 +8,10 @@ import { runGrade, resolveVendorDir } from './grade.mjs';
  * With runs > 1, each scenario is graded N times (statistical protocol: pass@1
  * rate per scenario). Per-run JSON files are written as <scenario>.run<k>.json
  * plus an aggregate <scenario>.json holding all verdicts.
+ * A run that ended in `error` was not graded: its service check failed or the harness threw.
+ * It is counted apart from the passes, and never as a failed fix.
  */
-export function runAll({ cfg, scenariosDir, agentCmd, cell, workspacesRoot, outDir, keep = false, only = null, runs = 1, model = null }) {
+export function runAll({ cfg, scenariosDir, agentCmd, cell, workspacesRoot, outDir, keep = false, only = null, runs = 1, model = null, preflight }) {
   const all = discoverScenarios(scenariosDir);
   const scenarios = only ? all.filter((s) => s.id === only) : all;
   mkdirSync(outDir, { recursive: true });
@@ -28,6 +30,7 @@ export function runAll({ cfg, scenariosDir, agentCmd, cell, workspacesRoot, outD
         workspacesRoot,
         agentCmd,
         keep,
+        preflight,
       });
       r.run = k;
       verdicts.push(r);
@@ -35,19 +38,23 @@ export function runAll({ cfg, scenariosDir, agentCmd, cell, workspacesRoot, outD
       writeFileSync(path.join(outDir, `${scenario.id}.run${k}.json`), JSON.stringify(r, null, 2));
     }
 
+    const errored = verdicts.filter((r) => r.verdict === 'error');
     writeFileSync(path.join(outDir, `${scenario.id}.json`), JSON.stringify({
       scenario: scenario.id,
       cell: cell.id,
       model: model || 'agent default',
       runs,
-      verdicts: verdicts.map((r) => ({ run: r.run, verdict: r.verdict })),
+      verdicts: verdicts.map((r) => ({ run: r.run, verdict: r.verdict, ...(r.error ? { error: r.error } : {}) })),
       passRate: `${verdicts.filter((r) => r.verdict === 'pass').length}/${runs}`,
     }, null, 2));
 
     const passedRuns = verdicts.filter((r) => r.verdict === 'pass').length;
-    process.stdout.write(`${passedRuns}/${Math.max(1, runs)} pass ${scenario.id}\n`);
+    const errors = errored.length ? `, ${errored.length} error${errored.length > 1 ? 's' : ''}` : '';
+    process.stdout.write(`${passedRuns}/${Math.max(1, runs)} pass${errors} ${scenario.id}\n`);
+    if (errored.length > 0) process.stdout.write(`      error: ${errored[0].error ?? 'no reason recorded'}\n`);
   }
 
   const passed = results.filter((r) => r.verdict === 'pass').length;
-  return { results, passed };
+  const errored = results.filter((r) => r.verdict === 'error').length;
+  return { results, passed, errored };
 }
