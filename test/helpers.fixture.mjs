@@ -52,7 +52,7 @@ export function makeFixture() {
     '--- a/app/Http/Broken.php',
     '+++ b/app/Http/Broken.php',
     '@@ -1,1 +1,2 @@',
-    " <?php class Broken { /* defect */ }",
+    ' <?php class Broken { /* defect */ }',
     '+// fixed',
     '',
   ].join('\n');
@@ -60,7 +60,7 @@ export function makeFixture() {
     '--- a/app/Http/Broken.php',
     '+++ b/app/Http/Broken.php',
     '@@ -1,1 +1,2 @@',
-    " <?php class Broken { /* defect */ }",
+    ' <?php class Broken { /* defect */ }',
     '+// plausible but wrong',
     '',
   ].join('\n');

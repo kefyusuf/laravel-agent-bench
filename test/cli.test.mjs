@@ -244,8 +244,6 @@ function runCliIn(dir, fx, args) {
   });
 }
 
-const formatVersions = (versions) => Object.entries(versions).map(([name, version]) => `${name} ${version}`).join(', ');
-
 test('vendor:prepare refuses a cell without a lock file and runs no composer', () => {
   const dir = mkdtempSync(path.join(tmpdir(), 'bench-cli-'));
   try {

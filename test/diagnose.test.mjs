@@ -1,5 +1,4 @@
 import { test } from 'node:test';
-import { readFileSync } from 'node:fs';
 import { buildJudgePrompt, parseJudgeVerdict, scoreDiagnosis } from '../src/prompt.mjs';
 import assert from 'node:assert/strict';
 

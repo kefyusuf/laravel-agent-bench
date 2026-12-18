@@ -20,10 +20,14 @@
     "bench": "bin/bench.mjs"
   },
   "devDependencies": {
-    "ajv": "8.20.0"
+    "@eslint/js": "10.0.1",
+    "ajv": "8.20.0",
+    "eslint": "10.17.0",
+    "globals": "17.15.0"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs",
+    "lint": "eslint .",
     "validate": "node bin/bench.mjs validate",
     "docker:build": "docker compose build bench",
     "docker:test": "docker compose run --rm bench sh -c \"npm ci --no-audit --no-fund && node --test test/*.test.mjs\"",

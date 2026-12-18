@@ -22,6 +22,7 @@ Read in this order before opening a PR:
 # author it under scenarios/<area>/<id>/ (see FORMAT.md), then:
 npm install                                      # once per checkout: the dev dependencies the tests use
 npm test                                         # harness tests (or: npm run docker:test)
+npm run lint                                     # ESLint: the recommended rules and the code style
 node bin/bench.mjs validate                      # structural (no PHP needed)
 npm run docker:vendor                            # once per machine: installs each cell from its lock file
 npm run docker:gate                              # dynamic gate, both matrix cells

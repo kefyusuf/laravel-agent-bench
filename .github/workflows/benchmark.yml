@@ -44,6 +44,7 @@ jobs:
       # A glob, not the directory: Node 24 treats a bare directory argument as a module.
       - run: node --test test/*.test.mjs
       - run: node bin/bench.mjs validate
+      - run: npm run lint
 
   dynamic:
     name: dynamic gate (RED/GREEN/DISTRACTOR)

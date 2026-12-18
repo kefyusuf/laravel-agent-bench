@@ -32,6 +32,7 @@ export function runPhpunit({ workspaceDir, timeoutMs = 120000, extraArgs = [] })
 export function parseSummary(output) {
   // phpunit wraps colored summary segments in ANSI escapes ("Tests: 6" may arrive as
   // ESC[37;41mTests: 6ESC[0m), which breaks naive matching — strip them first.
+  // eslint-disable-next-line no-control-regex -- the escape character is what this pattern strips
   const ansi = /\u001B\[[0-9;]*m/g;
   const combined = `${output.stdout}\n${output.stderr}`.replace(ansi, '');
   const ok = combined.match(/OK \((\d+) tests?, (\d+) assertions?\)/);

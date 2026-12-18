@@ -106,7 +106,7 @@ export function runPreflight(requires, { env = process.env, php = env.BENCH_PHP 
   if (res.error) {
     return { ok: false, checks, problems: [], error: `the service check needs PHP and could not run: ${res.error.message}` };
   }
-  let reported = null;
+  let reported;
   try {
     reported = JSON.parse(res.stdout.trim());
   } catch {
