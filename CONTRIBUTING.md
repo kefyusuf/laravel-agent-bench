@@ -48,6 +48,14 @@ Development tools are `devDependencies`, each pinned to one exact version and re
 one, change the version in `package.json`, run `npm install`, and commit both files.
 Dependabot opens a PR when a newer release is out.
 
+## Code style
+
+`npm run lint` runs ESLint with the recommended rules and nineteen rules on quotes,
+indentation and spacing, the style the code already had; CI runs it on every PR.
+`.editorconfig` says the same for editors. There is no formatter: the layout stays the
+authors', long lines included. `npm run test:coverage` runs the tests again and prints
+line and branch coverage per file; CI prints it once, on Node 24.
+
 ## Updating dependencies
 
 Nothing in a scenario workspace is resolved at install time. Each matrix cell installs

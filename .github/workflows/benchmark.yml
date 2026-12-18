@@ -45,6 +45,9 @@ jobs:
       - run: node --test test/*.test.mjs
       - run: node bin/bench.mjs validate
       - run: npm run lint
+      # Line and branch coverage per file, in the log of one runner. The same tests once more.
+      - run: npm run test:coverage
+        if: matrix.node == 24 && matrix.os == 'ubuntu-latest'
 
   dynamic:
     name: dynamic gate (RED/GREEN/DISTRACTOR)
