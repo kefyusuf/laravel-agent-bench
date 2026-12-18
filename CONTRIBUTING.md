@@ -20,7 +20,7 @@ Read in this order before opening a PR:
 
 ```bash
 # author it under scenarios/<area>/<id>/ (see FORMAT.md), then:
-node --test test/                                # harness tests
+npm test                                         # harness tests (or: npm run docker:test)
 node bin/bench.mjs validate                      # structural (no PHP needed)
 npm run docker:vendor                            # once per machine: installs each cell from its lock file
 npm run docker:gate                              # dynamic gate, both matrix cells
