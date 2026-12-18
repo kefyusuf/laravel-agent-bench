@@ -12,6 +12,16 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile
+      args:
+        BENCH_UID: "${BENCH_UID:-1000}"
+        BENCH_GID: "${BENCH_GID:-1000}"
+    # The harness runs unprivileged, as the user the image declares. To match the host
+    # user (a Linux checkout stays writable from the container, a mounted ~/.codex stays
+    # readable), build and run with the same ids:
+    #   BENCH_UID=$(id -u) BENCH_GID=$(id -g) docker compose build bench
+    # A named volume that predates the unprivileged user needs, once:
+    #   docker compose run --rm --user root bench chown -R bench:bench /app/var /tmp/composer-cache
+    user: "${BENCH_UID:-1000}:${BENCH_GID:-1000}"
     working_dir: /app
     volumes:
       - .:/app
@@ -22,16 +32,27 @@ services:
       BENCH_PHP: php
 
   # Optional: real-agent grading with the OpenAI Codex CLI (bundled in the image).
-  # Mount host auth:  docker compose run --rm -v ~/.codex:/root/.codex bench ...
+  # Mount the host credential:  docker compose run --rm -v ~/.codex/auth.json:/home/bench/.codex/auth.json bench ...
+  # On Docker Desktop for Windows a file with a private ACL (config.toml among them)
+  # shows up as root-only inside the container, so mounting the whole ~/.codex directory
+  # does not work for the unprivileged user there. On Linux it does, provided the
+  # container runs as the files' owner (BENCH_UID / BENCH_GID).
   # Codex's own bubblewrap sandbox cannot run nested in a container — the graded
   # runs use --dangerously-bypass-approvals-and-sandbox; the Docker container is
   # the outer sandbox and the harness's anti-cheat + hidden tests are the boundary.
 
   # Optional: single Redis for scenarios declaring `requires: ["redis"]`.
+  # Images are pinned by digest; the tag beside each is what it was when it was pinned.
+  # To move:  docker buildx imagetools inspect redis:7-alpine --format '{{.Manifest.Digest}}'
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     profiles: ["redis"]
     command: ["redis-server", "--save", ""]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     ports:
       - "127.0.0.1:16382:6379"
 
@@ -42,37 +63,58 @@ services:
   # runs the nodes also publish 127.0.0.1:16379-16381, so export
   # REDIS_SEEDS="127.0.0.1:16379,127.0.0.1:16380,127.0.0.1:16381".
   redis-1:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     profiles: ["redis-cluster"]
     command: ["redis-server", "--cluster-enabled", "yes", "--save", "", "--appendonly", "no"]
+    # Healthy once the cluster reports ok, not once the node answers ping: `docker compose
+    # up --wait` then returns only when the cluster is usable.
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli cluster info | grep -q 'cluster_state:ok'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     ports:
       - "127.0.0.1:16379:6379"
   redis-2:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     profiles: ["redis-cluster"]
     command: ["redis-server", "--cluster-enabled", "yes", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli cluster info | grep -q 'cluster_state:ok'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     ports:
       - "127.0.0.1:16380:6379"
   redis-3:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     profiles: ["redis-cluster"]
     command: ["redis-server", "--cluster-enabled", "yes", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli cluster info | grep -q 'cluster_state:ok'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
     ports:
       - "127.0.0.1:16381:6379"
   redis-cluster-init:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     profiles: ["redis-cluster"]
+    # Started together with the nodes, not once they are healthy: the nodes report healthy
+    # only once this job has formed the cluster.
     depends_on: [redis-1, redis-2, redis-3]
     entrypoint: ["/bin/sh", "-c"]
-    # retry until the cluster is formed (cluster meet + slot assignment)
+    # Form the cluster (cluster meet + slot assignment) and poll until it reports ok.
+    # The state is checked first on every pass: `create` fails harmlessly once the
+    # cluster exists, and the cluster can take a moment to report ok after that.
     command:
       - |
         for i in $$(seq 1 30); do
+          redis-cli -h redis-1 cluster info 2>/dev/null | grep -q 'cluster_state:ok' && \
+          echo 'cluster ready' && exit 0
           echo yes | redis-cli --cluster create \
             redis-1:6379 redis-2:6379 redis-3:6379 \
-            --cluster-replicas 0 >/dev/null 2>&1 && \
-          redis-cli -h redis-1 cluster info | grep -q 'cluster_state:ok' && \
-          echo 'cluster ready' && exit 0
+            --cluster-replicas 0 >/dev/null 2>&1
           sleep 2
         done
         echo 'cluster init failed'; exit 1
