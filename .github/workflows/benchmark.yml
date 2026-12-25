@@ -5,7 +5,7 @@ on:
     branches: [main]
   pull_request:
 
-# Least privilege: both jobs only read the checkout. Uploading artifacts uses the
+# Least privilege: every job only reads the checkout. Uploading artifacts uses the
 # Actions runtime token, not GITHUB_TOKEN.
 permissions:
   contents: read
@@ -100,3 +100,34 @@ jobs:
           path: dynamic-report.json
           if-no-files-found: error
           retention-days: 14
+
+  # README and CONTRIBUTING tell contributors to run the harness in the bench image, while
+  # the jobs above use the runner's own PHP and Node. Without this job a change to
+  # docker/Dockerfile or docker-compose.yml could break the image and still merge green, and
+  # the image was verified by hand, on one machine. It builds the image on Linux and runs in
+  # it what a contributor runs.
+  image:
+    name: bench image (build, then run in it)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Only `npm run`: the tests themselves run on the Node the image holds.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Build the bench image
+        run: docker compose build bench
+      # The test run CONTRIBUTING documents: the dev dependencies from the lock file, then the suite.
+      - name: The documented container test run
+        run: npm run docker:test
+      # laravel-13 is the cell whose lock is made for the image's PHP. The gate's other
+      # cells and the Redis scenarios stay with the dynamic job above.
+      - name: One scenario of the dynamic gate, on the image's own PHP
+        run: |
+          docker compose run --rm --no-deps -T bench node bin/bench.mjs vendor:prepare --cell laravel-13
+          docker compose run --rm --no-deps -T bench node bin/bench.mjs validate --dynamic --scenario rate-limiter-missing-key --cell laravel-13
+      - name: The harness does not run as root in the container
+        run: test "$(docker compose run --rm --no-deps -T bench id -u)" != 0
