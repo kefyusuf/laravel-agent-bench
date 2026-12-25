@@ -1,13 +1,21 @@
-# Keeps the SHA-pinned actions, the Docker base images and the dev dependencies current.
-# Action pins carry the release tag in a trailing comment, which is what Dependabot updates
-# from; dev dependencies are pinned to exact versions in package.json and package-lock.json.
+# Keeps the SHA-pinned actions, the Docker base images, the compose images and the dev
+# dependencies current. Action pins carry the release tag in a trailing comment, which is
+# what Dependabot updates from; dev dependencies are pinned to exact versions in
+# package.json and package-lock.json.
+# An entry watches one directory only: Dependabot does not descend into subdirectories.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+  # docker/Dockerfile: the three base images, by digest.
   - package-ecosystem: docker
+    directory: /docker
+    schedule:
+      interval: monthly
+  # docker-compose.yml: the Redis images, by digest.
+  - package-ecosystem: docker-compose
     directory: /
     schedule:
       interval: monthly
