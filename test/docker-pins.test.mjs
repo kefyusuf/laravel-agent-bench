@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { loadConfig } from '../src/config.mjs';
+import { jobBlocks } from './helpers.workflow.mjs';
 
 const root = loadConfig()._root;
 const read = (rel) => readFileSync(path.join(root, rel), 'utf8');
@@ -21,15 +22,6 @@ function serviceBlock(compose, name) {
   const rest = compose.slice(start + 1);
   const next = rest.slice(1).search(/\n {2}\S/);
   return next === -1 ? rest : rest.slice(0, next + 1);
-}
-
-/** Each job of a workflow file, with its text: from its two-space key to the next one. */
-function jobBlocks(workflow) {
-  const jobsAt = workflow.indexOf('\njobs:');
-  assert.ok(jobsAt >= 0, 'the workflow has no jobs section');
-  const jobs = workflow.slice(jobsAt);
-  const starts = [...jobs.matchAll(/^ {2}([A-Za-z0-9_-]+):\s*$/gm)];
-  return starts.map((m, i) => [m[1], jobs.slice(m.index, starts[i + 1]?.index)]);
 }
 
 test('every image the bench image builds on is pinned by digest, with its tag kept', () => {
