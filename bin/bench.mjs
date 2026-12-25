@@ -84,6 +84,20 @@ function cellsOrDie(cfg, idOrConstraint = null) {
   return cells;
 }
 
+/**
+ * A command that has no pair to grade says so. Its loops skip a scenario that does not declare
+ * the cell, so the sweep would otherwise end with nothing graded and exit 0: `[].every(…)` is
+ * true. A manifest that cannot be read is left to the command, which reports it.
+ */
+function dieWhenNothingToGrade(scenarios, cells) {
+  const gradeable = scenarios.some((s) => !s.doc || cells.some((c) => s.doc.laravel?.includes(c.laravel)));
+  if (gradeable) return;
+  const who = scenarios.length === 1
+    ? `scenario "${scenarios[0].id}" does not declare`
+    : `none of the ${scenarios.length} scenarios selected declares`;
+  die(`nothing to grade: ${who} ${cells.map((c) => `cell "${c.id}" (laravel ${c.laravel})`).join(', ')}`);
+}
+
 function formatVersions(versions, missing = 'not installed') {
   return Object.entries(versions).map(([name, version]) => `${name} ${version ?? missing}`).join(', ');
 }
@@ -142,6 +156,7 @@ function main() {
     if (cmd === 'validate') {
       const scenarios = scenariosOrDie(cfg, args.scenario, args['scenarios-dir']);
       const cells = cellsOrDie(cfg, args.cell);
+      if (args.dynamic) dieWhenNothingToGrade(scenarios, cells);
       let anyFail = false;
       const report = [];
 
@@ -217,6 +232,7 @@ function main() {
       if (args.agent) requirePlaceholders(args.agent, ['{{workspace}}', '{{prompt}}'], '--agent', 'run');
       const scenarios = scenariosOrDie(cfg, args.scenario, args['scenarios-dir']);
       const cells = cellsOrDie(cfg, args.cell);
+      dieWhenNothingToGrade(scenarios, cells);
       const results = [];
       let exitCode = 0;
       for (const s of scenarios) {
@@ -254,13 +270,18 @@ function main() {
         die(`usage: ${USAGE['run-all']}`);
       }
       requirePlaceholders(args.agent, ['{{workspace}}', '{{prompt}}'], '--agent', 'run-all');
+      const scenariosDir = args['scenarios-dir'] ? path.resolve(args['scenarios-dir']) : cfgPath(cfg, 'scenarios');
+      // runAll takes `only` as a filter, so an id that names nothing is refused here, as the other commands refuse it
+      const selected = scenariosOrDie(cfg, args.scenario ?? null, scenariosDir);
+      if (selected.length === 0) die(`no scenario found under "${scenariosDir}"; nothing to grade`);
       const cells = cellsOrDie(cfg, args.cell);
+      dieWhenNothingToGrade(selected, cells);
       const outDir = args.out ? path.resolve(args.out) : path.join(cfg._root, cfg.paths.var, 'agent-runs');
       const results = [];
       for (const cell of cells) {
         const { results: cellResults, passed, errored } = runAll({
           cfg,
-          scenariosDir: args['scenarios-dir'] ? path.resolve(args['scenarios-dir']) : cfgPath(cfg, 'scenarios'),
+          scenariosDir,
           agentCmd: args.agent,
           cell,
           workspacesRoot,
@@ -286,6 +307,7 @@ function main() {
       if (args.judge) requirePlaceholders(args.judge, ['{{prompt}}'], '--judge', 'diagnose');
       const scenarios = scenariosOrDie(cfg, args.scenario, args['scenarios-dir']);
       const cells = cellsOrDie(cfg, args.cell);
+      dieWhenNothingToGrade(scenarios, cells);
       const results = [];
       for (const s of scenarios) {
         for (const cell of cells) {
