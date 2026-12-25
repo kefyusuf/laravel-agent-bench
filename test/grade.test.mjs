@@ -1,6 +1,6 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { runGrade } from '../src/grade.mjs';
 import { makeGradeFixture } from './helpers.grade-fixture.mjs';
@@ -160,6 +160,42 @@ test('a missing service stops patch grading the same way', () => {
   });
   assert.equal(r.verdict, 'error');
   assert.match(r.error, /requires "redis"/);
+});
+
+/** The fixture's phpunit lives in its base skeleton; without it a workspace holds none. */
+const withoutPhpunit = () => rmSync(path.join(fx.baseDir, 'vendor', 'phpunit', 'phpunit', 'phpunit'));
+
+test('a workspace without phpunit is an error, not a failed fix, and the agent is not started', () => {
+  const marker = path.join(fx.root, 'agent-ran');
+  writeFileSync(path.join(fx.root, 'agent-marker.cjs'), "require('fs').writeFileSync(require('path').join(__dirname, 'agent-ran'), 'x');\n");
+  withoutPhpunit();
+
+  const r = runGrade({
+    cfg: fx.cfg,
+    scenario: fx.scenario,
+    cell: fx.cell,
+    workspacesRoot: fx.workspacesRoot,
+    agentCmd: `node "${path.join(fx.root, 'agent-marker.cjs')}" {{workspace}} {{prompt}}`,
+  });
+
+  assert.equal(r.verdict, 'error');
+  assert.match(r.error, /bench vendor:prepare --cell fixture/);
+  assert.equal(r.agent, null);
+  assert.equal(existsSync(marker), false, 'the agent must not run when nothing in the workspace can be graded');
+  assert.equal(existsSync(fx.workspacesRoot) ? readdirSync(fx.workspacesRoot).length : 0, 0, 'the workspace is removed');
+});
+
+test('a workspace without phpunit stops patch grading the same way', () => {
+  withoutPhpunit();
+  const r = runGrade({
+    cfg: fx.cfg,
+    scenario: fx.scenario,
+    cell: fx.cell,
+    workspacesRoot: fx.workspacesRoot,
+    patchFile: path.join(fx.scenDir, 'patches', 'solution.patch'),
+  });
+  assert.equal(r.verdict, 'error');
+  assert.match(r.error, /bench vendor:prepare --cell fixture/);
 });
 
 test('a satisfied service check grades as usual', () => {

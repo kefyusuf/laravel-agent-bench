@@ -194,6 +194,10 @@ Docker Desktop for Windows, a file with a private ACL, `config.toml` among them,
 root-only inside the container; mount `auth.json` alone and pass settings on the command
 line.
 
+The cell needs its vendor cache before an agent is started: `npm run docker:vendor`, once
+per machine. Without it a workspace holds no phpunit, so nothing in it can be graded, and
+`bench run` and `bench run-all` end the run as `error` instead of recording a failed fix.
+
 Notes:
 
 - `{{workspace}}` / `{{prompt}}` are substituted by the harness; the agent command runs
@@ -384,7 +388,8 @@ the baseline agent was run on the first 20 scenarios only (`—` = not run).
 
 ### Diagnosis mode
 
-Every scenario (except the multi-defect one, by design) can be run as a diagnosis
+A scenario can be run as a diagnosis when its manifest has `diagnosis_keywords`, which 22 of the 31 have today.
+The other nine, the multi-defect one among them, end as `error` before the agent is started. The command is
 (`bench diagnose --scenario <id> --agent '<cmd with {{workspace}} {{prompt}}>' [--judge '<cmd with {{prompt}}>']`).
 The deterministic keyword
 score gates; an optional judge agent grades the diagnosis semantically against the

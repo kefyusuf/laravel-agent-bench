@@ -3,7 +3,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { applyPatch, extractPatch, materializeWorkspace, tamperCheck } from './materialize.mjs';
 import { buildPrompt } from './prompt.mjs';
-import { parseSummary, runPhpunit, tail } from './phpunit.mjs';
+import { parseSummary, phpunitPresent, runPhpunit, tail } from './phpunit.mjs';
 import { runPreflight } from './preflight.mjs';
 
 /** var/vendor/<cell.id> if built, else null. */
@@ -73,6 +73,14 @@ export function runGrade({ cfg, scenario, cell, workspacesRoot, agentCmd = null,
       vendorDir,
       protectedPaths: cfg.grader?.protectedPaths,
     });
+
+    // Nothing in a workspace without phpunit can be graded, which is what a cell without a
+    // vendor cache produces. It is an error for the same reason as a missing service, and
+    // for the same one it is found before the agent is started.
+    if (!phpunitPresent(ws)) {
+      result.error = `no phpunit in the workspace, so nothing in it can be graded; run \`bench vendor:prepare --cell ${cell.id}\``;
+      return result;
+    }
 
     const promptPath = path.join(ws, 'PROMPT.md');
     writeFileSync(promptPath, buildPrompt(doc));

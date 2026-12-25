@@ -24,3 +24,12 @@ test('README scenario index lists every scenario directory, once', () => {
   const listed = [...index.matchAll(/^\| `([a-z0-9-]+)` \|/gm)].map((m) => m[1]).sort();
   assert.deepEqual(listed, discoverScenarios(cfgPath(cfg, 'scenarios')).map((s) => s.id).sort());
 });
+
+test('README states, from the manifests, how many scenarios can be diagnosed', () => {
+  const stated = readme.match(/`diagnosis_keywords`, which (\d+) of the (\d+) have today/);
+  assert.ok(stated, 'README must say how many scenarios have diagnosis keywords');
+
+  const scenarios = discoverScenarios(cfgPath(cfg, 'scenarios'));
+  assert.equal(stated[1], String(scenarios.filter((s) => s.doc.diagnosis_keywords?.length > 0).length));
+  assert.equal(stated[2], String(scenarios.length));
+});
