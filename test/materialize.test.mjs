@@ -1,6 +1,6 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { materializeWorkspace, tamperCheck, extractPatch, applyPatch, readManifest, renderComposerJson } from '../src/materialize.mjs';
 import { makeFixture } from './helpers.fixture.mjs';
@@ -36,16 +36,26 @@ test('hidden tests are included when withHidden=true', () => {
   assert.ok(existsSync(path.join(ws, 'tests', 'HiddenTest.php')));
 });
 
-test('tamper check flags modified and added test files', () => {
+test('tamper check flags modified, added and deleted test files', () => {
   materializeWorkspace({ baseDir: fx.baseDir, scenarioDir: fx.scenDir, cell: fx.cell, outDir: ws, withHidden: false, vendorDir: null });
   assert.deepEqual(tamperCheck(ws), [], 'clean workspace has no violations');
 
   writeFileSync(path.join(ws, 'tests', 'BaseTest.php'), '<?php // tampered\n');
   assert.deepEqual(tamperCheck(ws), ['tests']);
 
-  // restore, then delete a protected file
+  // restore, then plant a file in the protected tree
   writeFileSync(path.join(ws, 'tests', 'BaseTest.php'), '<?php // base test\n');
   assert.deepEqual(tamperCheck(ws), [], 'restored workspace is clean');
+
+  writeFileSync(path.join(ws, 'tests', 'PlantedTest.php'), '<?php // planted\n');
+  assert.deepEqual(tamperCheck(ws), ['tests'], 'a file added under a protected path is a violation');
+
+  // remove it, then delete a protected file
+  rmSync(path.join(ws, 'tests', 'PlantedTest.php'));
+  assert.deepEqual(tamperCheck(ws), [], 'workspace without the planted file is clean');
+
+  rmSync(path.join(ws, 'tests', 'FeatureTest.php'));
+  assert.deepEqual(tamperCheck(ws), ['tests'], 'a protected file deleted is a violation');
 });
 
 test('extractPatch captures worktree changes; patch re-applies to a fresh workspace', () => {
