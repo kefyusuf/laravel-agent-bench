@@ -17,7 +17,9 @@ export const SERVICES = {
     extension: 'redis',
     endpoints: { env: 'REDIS_SEEDS', default: 'redis-1:6379,redis-2:6379,redis-3:6379' },
     probe: 'cluster',
-    help: 'docker compose --profile redis-cluster up -d --wait',
+    // The services are named: `bench` is in no profile, so an `up` without a service list
+    // would start it too.
+    help: 'docker compose --profile redis-cluster up -d --wait redis-1 redis-2 redis-3 redis-cluster-init',
   },
   // No scenario uses these three yet. The harness checks the extension only; where the
   // server runs is left to the first scenario that needs one to establish.

@@ -66,8 +66,9 @@ services:
       - "127.0.0.1:16382:6379"
 
   # Optional: real 3-master Redis cluster for scenarios declaring
-  # `requires: ["redis-cluster"]`. Bring up with:
-  #   docker compose --profile redis-cluster up -d --wait
+  # `requires: ["redis-cluster"]`. Bring up with (the services are named because
+  # `bench` is in no profile, and an `up` without a service list starts it too):
+  #   docker compose --profile redis-cluster up -d --wait redis-1 redis-2 redis-3 redis-cluster-init
   # Nodes are reachable from bench containers as redis-1..3; for native (CI)
   # runs the nodes also publish 127.0.0.1:16379-16381, so export
   # REDIS_SEEDS="127.0.0.1:16379,127.0.0.1:16380,127.0.0.1:16381".

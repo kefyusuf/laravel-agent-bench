@@ -6,13 +6,14 @@ import { buildDiagnosisPrompt, buildJudgePrompt, scoreDiagnosis, parseJudgeVerdi
 
 /**
  * Diagnosis mode: the agent must NOT modify anything; it analyzes and reports.
- * Grading is deterministic — at least one of the scenario's
+ * Without a judge, grading is deterministic — at least one of the scenario's
  * diagnosis_keywords (correct-mechanism phrasings, OR semantics) must appear
  * in the <diagnosis> section of the agent's output.
  *
  * With judgeCmd set, a second agent run grades the diagnosis against the
- * known root cause (expected_diagnosis). The judge verdict is RECORDED for
- * reporting — it does not gate the deterministic keyword verdict.
+ * known root cause (expected_diagnosis), and its verdict is the one recorded:
+ * the keyword scan is a literal heuristic that misses correct phrasings. The
+ * keywords decide only when the judge's answer does not parse.
  */
 export function runDiagnose({ cfg, scenario, cell, workspacesRoot, agentCmd, judgeCmd = null, keep = false }) {
   const doc = scenario.doc;

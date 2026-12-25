@@ -103,12 +103,13 @@ command that receives a workspace and a prompt file:
 
 1. Install the second CLI into the bench image (`docker/Dockerfile`, next to
    `@openai/codex`) and rebuild, or mount it at run time.
-2. Mount that agent's auth the same way codex's is mounted
-   (`-v "$HOME/.<agent>:/root/.<agent>"`).
+2. Mount that agent's auth the same way codex's is mounted, under the home of the
+   container's user — the bench container runs as `bench`, not as root
+   (`-v "$HOME/.<agent>:/home/bench/.<agent>"`).
 3. Run with the same template, e.g. for Claude Code:
 
    ```bash
-   docker compose run --rm -v "$HOME/.claude:/root/.claude" bench \
+   docker compose run --rm -v "$HOME/.claude:/home/bench/.claude" bench \
      node bin/bench.mjs run-all --runs 3 --model claude-code \
      --agent 'claude -p --dangerously-skip-permissions \
               --cwd {{workspace}} "$(cat {{prompt}})"'

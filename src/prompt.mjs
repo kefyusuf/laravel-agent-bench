@@ -51,7 +51,7 @@ export function scoreDiagnosis(output, keywords) {
 /**
  * Judge prompt for diagnosis mode (grading side only): scores an agent's
  * diagnosis against the known root cause. The judge returns a JSON verdict;
- * recorded for reporting — the deterministic keyword verdict stays primary.
+ * when it parses, it replaces the keyword verdict (see runDiagnose).
  */
 export function buildJudgePrompt(doc, diagnosisText) {
   return [

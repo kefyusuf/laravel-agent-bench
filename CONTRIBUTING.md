@@ -25,8 +25,13 @@ npm test                                         # harness tests (or: npm run do
 npm run lint                                     # ESLint: the recommended rules and the code style
 node bin/bench.mjs validate                      # structural (no PHP needed)
 npm run docker:vendor                            # once per machine: installs each cell from its lock file
+docker compose --profile redis up -d --wait redis
+docker compose --profile redis-cluster up -d --wait redis-1 redis-2 redis-3 redis-cluster-init
 npm run docker:gate                              # dynamic gate, both matrix cells
 ```
+
+The two Redis services come first because two scenarios declare a service in `requires`, and
+the gate fails a scenario whose service is missing.
 
 Open the PR with:
 
@@ -64,6 +69,8 @@ tag run against the same Laravel and PHPUnit releases.
 
 ```bash
 docker compose run --rm bench node bin/bench.mjs vendor:lock     # or --cell <id>
+docker compose --profile redis up -d --wait redis
+docker compose --profile redis-cluster up -d --wait redis-1 redis-2 redis-3 redis-cluster-init
 npm run docker:gate                                               # the gate on the new closure
 ```
 
@@ -75,17 +82,20 @@ satisfy it.
 
 ## Submitting agent results
 
-Agent evidence is data, not code — submit it as PRs adding
-`var/gate-reports/agent-run-<agent>-<scenario>.json` files:
+Agent evidence is data, not code — submit it as PRs adding files under `var/gate-reports/`:
 
 - run the agent yourself against a materialized workspace (see README "Running agents"),
-- name files `agent-run-<agent-label>-<scenario>.json` (or use `bench run-all --out`),
-- include the agent CLI version, the pinned model id, and the date in the PR description
-  (`bench report` picks files up and regenerates the score table),
+- name each file `agent-run-<agent>-<scenario>.json`, with `<agent>` as one word: the label
+  is the first word of the name after `agent-run-`. `bench run --json --out <file>` writes
+  such a file; `bench run-all --json` prints the same array to stdout,
+- include the agent CLI version, the pinned model id, and the date in the PR description,
 - do not hand-edit verdicts; rerun instead.
 
-The score table is generated (`bench report`) — regenerated tables are committed
-together with the evidence they summarize.
+`bench report` reads those files and no others: it prints the score table, or writes it with
+`--out <file>`. `bench run-all --out <dir>` writes `<scenario>.run<k>.json` and
+`<scenario>.json` into a directory, names the report does not read. The README's table is
+pasted there by hand, between its `bench-report` markers, and a test fails when it differs
+from what `bench report` prints. Commit the table and the evidence it summarises together.
 
 ## Multi-defect, build, and concurrency scenarios
 
