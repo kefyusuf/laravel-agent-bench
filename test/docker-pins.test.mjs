@@ -100,7 +100,8 @@ test('the workflow builds the bench image and runs in it what contributors run',
   for (const [command, what] of [
     [/npm run docker:test/, 'the container test run CONTRIBUTING documents'],
     [/validate --dynamic --scenario \S+/, "one scenario of the gate, on the image's own PHP"],
-    [/id -u/, 'a check that the container does not run as root'],
+    [/id -u\)" != 0/, 'a check that the container does not run as root'],
+    [/BENCH_UID/, 'the ids that own the checkout, as the README tells Linux users: with the default ids the checkout is not writable from the container, and `npm ci` cannot create node_modules'],
   ]) {
     assert.match(block, command, `the image job "${name}" must contain ${what}`);
   }

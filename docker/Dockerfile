@@ -15,7 +15,8 @@ FROM php:8.3-cli-bookworm@sha256:ab657f49471efd8ec265ce14ee20a855e19aee3f3ed3c55
 ARG PECL_REDIS_VERSION=6.3.0
 ARG CODEX_VERSION=0.177.1
 # The harness runs unprivileged. Match these to the host user when the checkout has to
-# stay writable from inside the container; compose starts the service as the same ids.
+# stay writable from inside the container; compose starts the service as the same ids,
+# and reads them again on every `docker compose run` (see README, "The runner image").
 ARG BENCH_UID=1000
 ARG BENCH_GID=1000
 

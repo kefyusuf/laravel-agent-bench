@@ -228,11 +228,17 @@ docker buildx imagetools inspect php:8.3-cli-bookworm --format '{{.Manifest.Dige
 
 The harness runs in the container as the unprivileged user `bench`, uid and gid 1000 by
 default, and compose starts the service as the same ids. On Linux, build and run as your
-own ids so that the checkout stays writable and a mounted credential stays readable:
+own ids so that the checkout stays writable and a mounted credential stays readable.
+Compose reads the ids at build time and again on every `docker compose run`, and so on
+every `npm run docker:*`. Export them, rather than passing them to the build alone:
 
 ```bash
-BENCH_UID=$(id -u) BENCH_GID=$(id -g) docker compose build bench
+export BENCH_UID=$(id -u) BENCH_GID=$(id -g)
+docker compose build bench
 ```
+
+Without them, a checkout owned by another user is read-only in the container, and
+`npm run docker:test` stops with `EACCES: permission denied, mkdir '/app/node_modules'`.
 
 A named volume that predates the unprivileged user is owned by root. Hand it over once:
 
