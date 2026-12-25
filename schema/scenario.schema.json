@@ -69,7 +69,7 @@
     "family": {
       "type": "string",
       "pattern": "^[a-z0-9-]+(/[a-z0-9-]+)?$",
-      "description": "Case family, e.g. 'queues/after-commit' or 'cross-feature/idempotency'. See docs/FORMAT.md for the family registry."
+      "description": "Case family: '<area>/<topic>', both kebab-case, where <area> is the directory the scenario sits in under scenarios/, e.g. 'queues/after-commit' or 'cross-feature/idempotency'. The rule is in docs/FORMAT.md, under Families."
     },
     "title": { "type": "string", "minLength": 10, "maxLength": 120 },
     "difficulty": { "type": "integer", "minimum": 1, "maximum": 5 },

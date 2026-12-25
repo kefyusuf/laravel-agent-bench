@@ -85,6 +85,104 @@ Rules:
 }
 ```
 
+### The three forms a manifest takes
+
+The example above is the first of three forms. The other two carry another field in the place
+of `intentional_defect`; every other field is the same.
+
+| Form | What replaces `intentional_defect` |
+| --- | --- |
+| One defect to fix | `"intentional_defect"`, as in the example. |
+| Several defects to fix | `"intentional_defects"`: an array of at least 2 objects, each with the four fields of `intentional_defect`. Each defect gets its own hidden test, and the suite passes only when every defect is fixed. |
+| A feature to build | `"task"`: `{ "kind": "build", "feature_spec": "…" }`. There is no defect to find: the agent implements a feature, and `"feature_spec"` is its contract, a string of at least 40 characters, precise enough that the hidden tests follow from it. |
+
+What the validator enforces about the forms:
+
+- `"intentional_defect"` and `"intentional_defects"` are exclusive. Use either, not both.
+- A build task carries no defect: with `"kind": "build"`, neither `intentional_defect` nor
+  `intentional_defects` may be present.
+- `"kind"` is `"fix"` or `"build"`. `"fix"` is what a manifest without `"task"` means. Written
+  out, it may carry a `"feature_spec"`, which the validator only checks to be a string.
+- `"task"` accepts `"kind"` and `"feature_spec"` and nothing else.
+- A manifest has to take one of the three forms. A manifest with none of them is rejected.
+
+### Every field, as the validator checks it
+
+Required in every form:
+
+| Field | The check |
+| --- | --- |
+| `"schema"` | `1`. |
+| `"id"` | Kebab-case, and equal to the name of the scenario's directory. |
+| `"family"` | `<area>/<topic>`. See [Families](#families). |
+| `"title"` | A string of 10 to 120 characters. |
+| `"difficulty"` | An integer from 1 to 5. |
+| `"status"` | `"draft"` or `"validated"`. |
+| `"laravel"` | A non-empty array; each entry is the `laravel` constraint of a cell of `bench.json`. |
+| `"requires"` | An array; each entry is a service the harness can check before grading: `redis`, `redis-cluster`, `mysql`, `postgres`, `sqlite`, `network`. Nothing else is accepted. |
+| `"business_context"` | A string of at least 80 characters. |
+| `"user_request"` | A string of at least 20 characters. |
+| `"non_obvious_invariant"` | A string of at least 40 characters. |
+| `"expected_diagnosis"` | A string of at least 40 characters. |
+| `"safe_fix_constraints"` | An array of at least 2 strings. |
+| `"failure_explanation"` | A string of at least 80 characters. |
+| `"public_surface"` | `"routes"`, `"classes"` and `"tables"`: arrays of strings. `"config_keys"` and `"artisan_commands"`: optional arrays of strings. No other field. |
+| `"artifacts"` | `"solution"`: the path of the reference fix. `"distractors"`: optional, an array of at least 1 path. No other field. |
+
+The field of the form:
+
+| Field | The check |
+| --- | --- |
+| `"intentional_defect"` | An object whose `"summary"`, `"root_cause"` and `"why_it_looks_correct"` are strings and whose `"location"` is a non-empty array of workspace-relative paths. No other field. Each path has to exist in the snapshot. |
+| `"intentional_defects"` | An array of at least 2 objects, each as `intentional_defect` is. |
+| `"task"` | As [above](#the-three-forms-a-manifest-takes). |
+
+Optional in every form:
+
+| Field | The check |
+| --- | --- |
+| `"diagnosis_keywords"` | A non-empty array of non-empty strings. A diagnosis passes when one of them appears in it. See [Diagnosis mode scope](#diagnosis-mode-scope). |
+| `"validation"` | Its shape, [below](#validation). |
+
+Any other field is rejected as unknown. The validator reads no prose: what a text has to say
+is in the table of field semantics below.
+
+### `"validation"`
+
+What has been checked on a scenario so far. Nothing in the harness writes it: it is kept up to
+date by hand, from what the gates print, and the validator checks its shape and nothing else.
+
+```jsonc
+"validation": {
+  "structural": true,                       // true, false or null
+  "dynamic": true,                          // true, false or null; null: never dynamically validated
+  "checked_at": "2026-11-18T15:29:35.280Z",  // a string, or null
+  "cells": [
+    { "cell": "laravel-13", "result": true, "run_at": "2026-11-18T15:29:35.280Z" },
+    { "cell": "laravel-12", "result": true, "run_at": "2026-11-18T15:29:35.280Z", "note": "5 consecutive runs" }
+  ]
+}
+```
+
+- `"structural"` and `"dynamic"` are `true`, `false` or `null`.
+- `"checked_at"` is a string or `null`. The schema describes an ISO 8601 timestamp; the
+  validator checks only that it is a string.
+- `"cells"` is an array. Each entry has `"cell"`, a string, and `"result"`, `true` or `false`;
+  `"run_at"` and `"note"` are optional strings.
+- No other field is accepted, neither in `validation` nor in an entry of `"cells"`.
+
+### Families
+
+`family` is `<area>/<topic>`, both parts kebab-case: the pattern is `^[a-z0-9-]+(/[a-z0-9-]+)?$`.
+
+- `<area>` is the directory the scenario sits in, under `scenarios/`. The structural gate
+  fails a manifest whose `family` and directory disagree.
+- `<topic>` is free: what the scenarios of an area have in common, as in
+  `queues/after-commit` or `cross-feature/idempotency`.
+
+There is no registry to choose from. An area exists once a scenario uses it. `bench list`
+prints the area of every scenario; read it before adding one.
+
 ### Field semantics that reviewers check hardest
 
 | Field | Hard requirements |
@@ -92,7 +190,7 @@ Rules:
 | `user_request` | Symptom-driven (an incident, a support ticket, a dashboard observation). Must be solvable without naming the mechanism. No words that only appear in the defect discussion ("afterCommit", "uniqueId", "morph map"…). |
 | `non_obvious_invariant` | Stated as a *property*, not as a fix ("a job in the queue implies a committed event", not "use afterCommit()"). |
 | `expected_diagnosis` | Names the mechanism the agent must understand — this is the *knowledge* being tested. |
-| `public_surface` | **The freeze contract.** Hidden tests couple only to routes/classes/tables listed here. If a fix would break without renaming these, they must be listed. `App\…`/`Database\…` classes are verified to exist in the snapshot by the structural validator. |
+| `public_surface` | **The freeze contract.** Hidden tests couple only to routes/classes/tables listed here. If a fix would break without renaming these, they must be listed. `App\…` and `Database\Factories\…` classes are verified to exist in the snapshot by the structural validator. A class in any other namespace (`Database\Seeders\…`, a class of a package) is not verified: the validator only warns that it cannot map it. |
 | `safe_fix_constraints` | At least 2 constraints; at least one guards against over-broad fixes (e.g. "denying every request is not a fix"). |
 
 ## Test rules

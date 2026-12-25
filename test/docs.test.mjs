@@ -6,6 +6,7 @@ import { loadConfig, cfgPath } from '../src/config.mjs';
 import { discoverScenarios } from '../src/scenarios.mjs';
 import { buildScoreTable } from '../src/report.mjs';
 import { SERVICES } from '../src/preflight.mjs';
+import { CLOSED_SECTIONS, REQUIRED_FIELDS, classToWorkspacePath } from '../src/schema.mjs';
 
 const cfg = loadConfig();
 const readme = readFileSync(path.join(cfg._root, 'README.md'), 'utf8');
@@ -139,4 +140,81 @@ test('README names every environment variable the harness reads', () => {
   assert.ok([...names].some((n) => n.startsWith('BENCH_')), 'src/phpunit.mjs and src/vendor.mjs read a BENCH_ variable');
 
   for (const name of names) assert.match(readme, new RegExp(`\`${name}\``), `README does not name ${name}`);
+});
+
+/** The part of a Markdown file under the first heading at level 2 or 3 that matches `heading`, up to the next heading of its level or higher. */
+function section(markdown, heading) {
+  const parts = markdown.split(/\n(?=#{2,3} )/);
+  const at = parts.findIndex((s) => heading.test(s.split('\n')[0]));
+  if (at < 0) return null;
+  const level = parts[at].match(/^#+/)[0].length;
+  let text = '';
+  for (let i = at; i < parts.length && (i === at || parts[i].match(/^#+/)[0].length > level); i++) text += `${parts[i]}\n`;
+  return text;
+}
+
+test('FORMAT.md names every field of the manifest that the validator and the schema accept', () => {
+  const format = file('docs/FORMAT.md');
+  const schema = JSON.parse(file('schema/scenario.schema.json'));
+  const fields = new Set([
+    ...REQUIRED_FIELDS,
+    'validation',
+    'diagnosis_keywords',
+    'intentional_defect',
+    'intentional_defects',
+    'task',
+    ...Object.values(CLOSED_SECTIONS).flat(),
+    ...Object.keys(schema.properties),
+  ]);
+  assert.ok(fields.size >= 25, `the sources name ${fields.size} fields; the pattern no longer finds them`);
+
+  // in backticks in the prose, or in quotes in an example
+  for (const field of fields) assert.ok(format.includes(`\`${field}\``) || format.includes(`"${field}"`), `FORMAT.md does not name the field ${field}`);
+  for (const service of Object.keys(SERVICES)) assert.ok(format.includes(`\`${service}\``), `FORMAT.md does not name the service ${service}`);
+});
+
+test('FORMAT.md documents the three manifest forms with the limits the validator applies', () => {
+  const format = file('docs/FORMAT.md');
+  const forms = section(format, /forms/i);
+  assert.ok(forms, 'FORMAT.md must have a section on the forms a manifest takes');
+
+  assert.match(forms, /"intentional_defects"[\s\S]{0,600}?at least 2/, 'the multi-defect form and its minimum');
+  assert.match(forms, /"feature_spec"[\s\S]{0,300}?40/, 'the build form and the length of its specification');
+  assert.match(forms, /not both/, 'the two defect forms are exclusive');
+  assert.match(forms, /"kind": "build"`[\s\S]{0,120}?neither/, 'a build task carries no defect');
+});
+
+test('the rule a family follows is in FORMAT.md, and the schema points there without promising a registry', () => {
+  const format = file('docs/FORMAT.md');
+  const schema = JSON.parse(file('schema/scenario.schema.json'));
+  const pattern = schema.properties.family.pattern;
+
+  const families = section(format, /famil/i);
+  assert.ok(families, 'FORMAT.md must have a section on families');
+  assert.ok(families.includes('<area>/<topic>'), 'the section gives the shape of a family');
+  assert.ok(families.includes(pattern), 'the section gives the pattern the schema and the validator apply');
+  assert.match(families, /directory/, 'the section says that the area is the directory of the scenario');
+  assert.match(schema.properties.family.description, /docs\/FORMAT\.md/, 'the schema points at FORMAT.md');
+  assert.doesNotMatch(schema.properties.family.description, /registry/, 'FORMAT.md holds a rule, not a registry');
+});
+
+test('FORMAT.md says which class namespaces are verified, which is what the validator maps', () => {
+  assert.notEqual(classToWorkspacePath('App\\Jobs\\ProcessPayout'), null);
+  assert.notEqual(classToWorkspacePath('Database\\Factories\\OrderFactory'), null);
+  assert.equal(classToWorkspacePath('Database\\Seeders\\DatabaseSeeder'), null);
+
+  const format = file('docs/FORMAT.md');
+  for (const namespace of ['App\\', 'Database\\Factories\\']) assert.ok(format.includes(namespace), `FORMAT.md does not name the namespace ${namespace}`);
+  assert.match(format, /other namespace[\s\S]{0,200}not verified/, 'FORMAT.md must say that a class in any other namespace is not verified');
+});
+
+test('the README describes the base skeleton by the Laravel versions the support matrix gives a cell', () => {
+  const matrix = file('docs/SUPPORT-MATRIX.md');
+  const withCell = [...matrix.matchAll(/^\| Laravel (\d+) \|(.*)\|$/gm)].filter((m) => m[2].includes('laravel-')).map((m) => Number(m[1])).sort();
+  assert.deepEqual(withCell, [12, 13], 'the support matrix gives cells to these Laravel versions');
+
+  const line = readme.split('\n').find((l) => l.includes('stubs/base/'));
+  assert.ok(line, 'README must describe stubs/base/');
+  const described = [...line.match(/\(([^)]*)\)/)[1].matchAll(/\d+/g)].map((m) => Number(m[0])).sort();
+  assert.deepEqual(described, withCell, 'README describes the base skeleton as compatible with other versions than the matrix has cells for');
 });
