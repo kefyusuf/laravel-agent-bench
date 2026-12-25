@@ -2,6 +2,13 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
 
+const PHPUNIT_BIN = path.join('vendor', 'phpunit', 'phpunit', 'phpunit');
+
+/** False when the workspace holds no phpunit: nothing in it can be graded. */
+export function phpunitPresent(workspaceDir) {
+  return existsSync(path.join(workspaceDir, PHPUNIT_BIN));
+}
+
 /**
  * Run phpunit inside a materialized workspace.
  * php is resolved from BENCH_PHP env var, or plain "php" from PATH.
@@ -9,11 +16,10 @@ import { existsSync } from 'node:fs';
  */
 export function runPhpunit({ workspaceDir, timeoutMs = 120000, extraArgs = [] }) {
   const phpBin = process.env.BENCH_PHP || 'php';
-  const phpunitBin = path.join('vendor', 'phpunit', 'phpunit', 'phpunit');
-  if (!existsSync(path.join(workspaceDir, phpunitBin))) {
+  if (!phpunitPresent(workspaceDir)) {
     return { code: -1, stdout: '', stderr: 'vendor/phpunit not present in workspace; run `bench vendor:prepare` first', timedOut: false };
   }
-  const res = spawnSync(phpBin, [phpunitBin, '--no-coverage', ...extraArgs], {
+  const res = spawnSync(phpBin, [PHPUNIT_BIN, '--no-coverage', ...extraArgs], {
     cwd: workspaceDir,
     encoding: 'utf8',
     timeout: timeoutMs,

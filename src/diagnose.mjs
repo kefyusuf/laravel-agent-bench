@@ -29,6 +29,14 @@ export function runDiagnose({ cfg, scenario, cell, workspacesRoot, agentCmd, jud
   };
 
   try {
+    // A diagnosis that cannot be scored must not be paid for: the manifest is read before
+    // the workspace is built and the agent is started.
+    const keywords = doc.diagnosis_keywords ?? [];
+    if (keywords.length === 0) {
+      result.error = 'scenario has no diagnosis_keywords';
+      return result;
+    }
+
     const vendorDir = existsSync(path.join(cfg._root, cfg.paths.var, 'vendor', cell.id, 'autoload.php'))
       ? path.join(cfg._root, cfg.paths.var, 'vendor', cell.id)
       : null;
@@ -48,12 +56,6 @@ export function runDiagnose({ cfg, scenario, cell, workspacesRoot, agentCmd, jud
     result.agent = runAgentCommand(ws, promptPath, agentCmd, cfg.agent?.timeoutSeconds ?? 1800);
     if (result.agent.timedOut) {
       result.verdict = 'agent-timeout';
-      return result;
-    }
-
-    const keywords = doc.diagnosis_keywords ?? [];
-    if (keywords.length === 0) {
-      result.error = 'scenario has no diagnosis_keywords';
       return result;
     }
 
