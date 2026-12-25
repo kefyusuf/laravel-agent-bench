@@ -45,8 +45,8 @@ Key properties:
 ```
 bench.json                  harness configuration (matrix cells, paths)
 schema/                     scenario manifest schema (mirror of src/schema.mjs)
-stubs/base/                 shared Laravel skeleton (11+/12/13 compatible)
-scenarios/<area>/<id>/      one defect per directory
+stubs/base/                 shared Laravel skeleton (12/13 compatible; see docs/SUPPORT-MATRIX.md)
+scenarios/<area>/<id>/      one scenario per directory
   scenario.json             manifest: context, defect, invariant, diagnosis, constraints
   snapshot/                 the app code the agent receives
   hidden/                   hidden tests, injected only at grade time
