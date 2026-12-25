@@ -5,3 +5,5 @@
 HANDOFF.md
 *.log
 .DS_Store
+# workspaces that examples/codex-agent-host.mjs materialises into the checkout root
+/agentws/

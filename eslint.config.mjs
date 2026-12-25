@@ -6,8 +6,9 @@ import globals from 'globals';
 // baseline rather than a reformat. .editorconfig says the same for editors.
 export default [
   {
-    // Not harness code: gate reports and scratch runs; scenario and workspace files.
-    ignores: ['var/**', 'scenarios/**', 'stubs/**'],
+    // Not harness code: gate reports and scratch runs; scenario and workspace files; the
+    // agent workspaces that examples/codex-agent-host.mjs materialises into the checkout.
+    ignores: ['var/**', 'scenarios/**', 'stubs/**', 'agentws/**'],
   },
   js.configs.recommended,
   {
