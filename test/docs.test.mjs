@@ -17,12 +17,21 @@ test('README score table is the current bench report output', () => {
   assert.equal(block[1], markdown);
 });
 
-test('README scenario index lists every scenario directory, once', () => {
+test('README scenario index lists every scenario directory, once, with the family and difficulty of its manifest', () => {
   const index = readme.split('## Scenario index')[1]?.split('\n## ')[0];
   assert.ok(index, 'README must have a "## Scenario index" section');
 
-  const listed = [...index.matchAll(/^\| `([a-z0-9-]+)` \|/gm)].map((m) => m[1]).sort();
-  assert.deepEqual(listed, discoverScenarios(cfgPath(cfg, 'scenarios')).map((s) => s.id).sort());
+  const rows = [...index.matchAll(/^\| `([a-z0-9-]+)` \| ([^|]+) \| (\d+) \|$/gm)].map((m) => ({ id: m[1], family: m[2].trim(), difficulty: Number(m[3]) }));
+  const scenarios = discoverScenarios(cfgPath(cfg, 'scenarios'));
+  assert.deepEqual(rows.map((r) => r.id).sort(), scenarios.map((s) => s.id).sort());
+
+  for (const row of rows) {
+    const { doc } = scenarios.find((s) => s.id === row.id);
+    assert.equal(row.difficulty, doc.difficulty, `${row.id}: difficulty`);
+    // The first half of the family column is the family directory. The second half is a label
+    // with no source in a manifest: "auth / policy bypass" where the manifest says auth/gate-before.
+    assert.equal(row.family.split('/')[0].trim(), doc.family.split('/')[0], `${row.id}: family`);
+  }
 });
 
 test('README states, from the manifests, how many scenarios can be diagnosed', () => {

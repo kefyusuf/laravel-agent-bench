@@ -34,7 +34,8 @@ function runQuietly(options) {
   return runCapturing(options).result;
 }
 
-const noopAgent = `node "${fx?.agents?.noop}"`;
+/** Built for the fixture of the test at hand: `fx` is set in beforeEach, so a command built at load would name nothing. */
+const noopAgent = () => `node "${fx.agents.noop}"`;
 
 test('runAll grades each scenario the requested number of times and writes per-run files plus an aggregate', () => {
   const outDir = path.join(fx.root, 'out');
@@ -42,7 +43,7 @@ test('runAll grades each scenario the requested number of times and writes per-r
   const { results, passed } = runQuietly({
     cfg: fx.cfg,
     scenariosDir: path.join(fx.root, 'scenarios'),
-    agentCmd: noopAgent,
+    agentCmd: noopAgent(),
     cell: fx.cell,
     workspacesRoot: fx.workspacesRoot,
     outDir,
@@ -51,6 +52,9 @@ test('runAll grades each scenario the requested number of times and writes per-r
   });
 
   assert.deepEqual(results.map((r) => [r.run, r.verdict]), [[1, 'no-change'], [2, 'no-change']]);
+  // the agent ran and did nothing. A no-change is that verdict also when the agent command
+  // failed, so the exit code is what tells the two apart.
+  assert.deepEqual(results.map((r) => r.agent?.code), [0, 0]);
   assert.equal(passed, 0);
   assert.deepEqual(readdirSync(outDir).sort(), ['grade-scenario.json', 'grade-scenario.run1.json', 'grade-scenario.run2.json']);
   assert.deepEqual(JSON.parse(readFileSync(path.join(outDir, 'grade-scenario.json'), 'utf8')), {
@@ -69,7 +73,7 @@ test('runAll skips scenarios that do not declare the matrix cell', () => {
   const { results, passed } = runQuietly({
     cfg: fx.cfg,
     scenariosDir: path.join(fx.root, 'scenarios'),
-    agentCmd: noopAgent,
+    agentCmd: noopAgent(),
     cell: { ...fx.cell, laravel: '^12.0' },
     workspacesRoot: fx.workspacesRoot,
     outDir,
@@ -88,7 +92,7 @@ test('runAll takes `only` as a filter: one id selects that scenario, an id that 
   const base = {
     cfg: fx.cfg,
     scenariosDir: path.join(fx.root, 'scenarios'),
-    agentCmd: noopAgent,
+    agentCmd: noopAgent(),
     cell: fx.cell,
     workspacesRoot: fx.workspacesRoot,
     outDir,
@@ -115,7 +119,7 @@ test('runAll keeps a failed service check apart from a graded run', () => {
   const { result, lines } = runCapturing({
     cfg: fx.cfg,
     scenariosDir: path.join(fx.root, 'scenarios'),
-    agentCmd: noopAgent,
+    agentCmd: noopAgent(),
     cell: fx.cell,
     workspacesRoot: fx.workspacesRoot,
     outDir,
@@ -149,7 +153,7 @@ test('runAll passes the service check through to every run', () => {
   const { result } = runCapturing({
     cfg: fx.cfg,
     scenariosDir: path.join(fx.root, 'scenarios'),
-    agentCmd: noopAgent,
+    agentCmd: noopAgent(),
     cell: fx.cell,
     workspacesRoot: fx.workspacesRoot,
     outDir: path.join(fx.root, 'out'),
