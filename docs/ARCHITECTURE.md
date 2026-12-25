@@ -62,8 +62,12 @@ scenario/snapshot/     ─┘                              → git init + baseli
 1. **Prompt firewall** — no grading field (`intentional_defect`, `non_obvious_invariant`,
    `expected_diagnosis`, `failure_explanation`, patches) reaches the agent workspace.
 2. **Patch fidelity** — every `.patch` in `scenarios/*/patches/` is reproducible from the
-   edit specs in `scripts/gen-all-patches.mjs` against the current snapshot; the
-   structural validator applies them with `git apply --check` to enforce it.
+   edit specs in `scripts/gen-all-patches.mjs` against the current snapshot. The structural
+   validator applies each with `git apply --check`, which shows that a patch fits the
+   snapshot; it cannot show that the patch is the one the script writes, since a patch
+   edited by hand fits as well. `scripts/gen-all-patches.mjs --check` regenerates them and
+   compares, byte for byte, and `test/gen-patches.test.mjs` does the same on every
+   `npm test`, CI included. A patch written or edited by hand fails there.
 3. **Gate correctness** — for every scenario and declared cell:
    broken→visible PASS/hidden FAIL, +solution→all PASS, +every distractor→visible
    PASS/hidden FAIL. This is the benchmark's own test suite; it is what makes scenario
