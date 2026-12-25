@@ -14,17 +14,21 @@ function runCli(args) {
   return spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
 }
 
-/** Copy a default-cohort scenario under an id that exists nowhere in the default cohort. */
-function makePrivateScenario(dir, { difficulty } = {}) {
+/**
+ * Copy a default-cohort scenario under an id that exists nowhere in the default cohort.
+ * `id` tells the copies in one cohort apart; `laravel` narrows the cells the copy declares.
+ */
+function makePrivateScenario(dir, { id = 'private-copy', difficulty, laravel } = {}) {
   const scenariosDir = path.join(dir, 'scenarios');
-  const scenarioDir = path.join(scenariosDir, 'queues', 'private-copy');
+  const scenarioDir = path.join(scenariosDir, 'queues', id);
   cpSync(path.join(repoRoot, 'scenarios', 'queues', 'double-refund'), scenarioDir, { recursive: true });
   const manifestPath = path.join(scenarioDir, 'scenario.json');
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-  manifest.id = 'private-copy';
-  manifest.family = 'queues/private';
+  manifest.id = id;
+  manifest.family = `queues/${id}`;
   manifest.user_request = 'Private cohort marker request: verify the settlement pipeline end to end.';
   if (difficulty !== undefined) manifest.difficulty = difficulty;
+  if (laravel !== undefined) manifest.laravel = laravel;
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
   return { scenariosDir, marker: manifest.user_request };
 }
@@ -196,6 +200,95 @@ test('an agent command with a mistyped placeholder is rejected before anything i
     assert.equal(res.status, 2, `bench ${argv[0]}: expected exit 2, got ${res.status} (${res.stdout.trim()})`);
     for (const p of missing) assert.ok(res.stderr.includes(p), `${p} not named in: ${res.stderr}`);
     assert.equal(res.stdout, '', 'nothing must be graded or printed');
+  }
+});
+
+test('run-all refuses an unknown --scenario with the message the other commands print', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'bench-cli-'));
+  try {
+    const out = path.join(dir, 'runs');
+    const res = runCli(['run-all', '--scenario', 'no-such-scenario', '--agent', 'true {{workspace}} {{prompt}}', '--out', out]);
+
+    assert.equal(res.status, 2, `expected exit 2, got ${res.status} (${res.stdout.trim()})`);
+    assert.match(res.stderr, /^bench: scenario "no-such-scenario" not found \(see: bench list\)/);
+    assert.equal(res.stdout, '', 'nothing must be graded or printed');
+    assert.ok(!existsSync(out), 'no run directory is created for a sweep that cannot happen');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a cell that none of the selected scenarios declares is refused by every grading command', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'bench-cli-'));
+  try {
+    // a cohort of one scenario that declares laravel 12 only, asked for laravel 13
+    const { scenariosDir } = makePrivateScenario(dir, { laravel: ['^12.0'] });
+    const agent = 'true {{workspace}} {{prompt}}';
+    const out = path.join(dir, 'out');
+    const cases = [
+      ['run', '--scenario', 'private-copy', '--agent', agent],
+      ['run-all', '--agent', agent, '--out', path.join(out, 'runs')],
+      ['diagnose', '--scenario', 'private-copy', '--agent', agent],
+      ['validate', '--dynamic', '--scenario', 'private-copy', '--json', '--out', path.join(out, 'report.json')],
+    ];
+    for (const argv of cases) {
+      const res = runCli([...argv, '--cell', 'laravel-13', '--scenarios-dir', scenariosDir]);
+
+      assert.equal(res.status, 2, `bench ${argv[0]}: expected exit 2, got ${res.status} (${res.stdout.trim()})`);
+      assert.match(res.stderr, /^bench: nothing to grade: scenario "private-copy" does not declare cell "laravel-13" \(laravel \^13\.0\)/);
+      assert.equal(res.stdout, '', `bench ${argv[0]}: nothing must be graded or printed`);
+    }
+    assert.ok(!existsSync(out), 'nothing is written for a run that cannot happen');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the message counts the scenarios and names every cell asked for', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'bench-cli-'));
+  try {
+    // two scenarios that declare a laravel no cell of the matrix has, every cell asked for
+    const first = makePrivateScenario(dir, { id: 'private-copy', laravel: ['^14.0'] });
+    makePrivateScenario(dir, { id: 'private-twin', laravel: ['^14.0'] });
+
+    const res = runCli(['run-all', '--agent', 'true {{workspace}} {{prompt}}', '--out', path.join(dir, 'runs'), '--scenarios-dir', first.scenariosDir]);
+
+    assert.equal(res.status, 2, `expected exit 2, got ${res.status} (${res.stdout.trim()})`);
+    assert.match(res.stderr, /^bench: nothing to grade: none of the 2 scenarios selected declares cell "laravel-13" \(laravel \^13\.0\), cell "laravel-12" \(laravel \^12\.0\)/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('a scenario whose manifest cannot be read is reported by the command, not taken for an empty sweep', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'bench-cli-'));
+  try {
+    const { scenariosDir } = makePrivateScenario(dir);
+    writeFileSync(path.join(scenariosDir, 'queues', 'private-copy', 'scenario.json'), '{');
+
+    const res = runCli(['run', '--scenario', 'private-copy', '--agent', 'true {{workspace}} {{prompt}}', '--scenarios-dir', scenariosDir]);
+
+    assert.equal(res.status, 1, `expected exit 1, got ${res.status} (${res.stdout.trim()})`);
+    assert.match(res.stdout, /^ERROR\s+private-copy @ laravel-13$/m);
+    assert.doesNotMatch(res.stderr, /nothing to grade/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('run-all says so when the cohort holds no scenario, instead of passing an empty sweep', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'bench-cli-'));
+  try {
+    const nowhere = path.join(dir, 'nowhere');
+    const out = path.join(dir, 'runs');
+    const res = runCli(['run-all', '--agent', 'true {{workspace}} {{prompt}}', '--out', out, '--scenarios-dir', nowhere]);
+
+    assert.equal(res.status, 2, `expected exit 2, got ${res.status} (${res.stdout.trim()})`);
+    assert.match(res.stderr, /^bench: no scenario found under ".*[\\/]nowhere"; nothing to grade/);
+    assert.equal(res.stdout, '', 'nothing must be graded or printed');
+    assert.ok(!existsSync(out), 'no run directory is created for a sweep that cannot happen');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

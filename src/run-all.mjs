@@ -10,6 +10,8 @@ import { runGrade } from './grade.mjs';
  * plus an aggregate <scenario>.json holding all verdicts.
  * A run that ended in `error` was not graded: its service check failed or the harness threw.
  * It is counted apart from the passes, and never as a failed fix.
+ * `only` filters: an id that names nothing selects nothing, and the sweep is empty. The command
+ * that was given the id by a user refuses it first (bin/bench.mjs).
  */
 export function runAll({ cfg, scenariosDir, agentCmd, cell, workspacesRoot, outDir, keep = false, only = null, runs = 1, model = null, preflight }) {
   const all = discoverScenarios(scenariosDir);

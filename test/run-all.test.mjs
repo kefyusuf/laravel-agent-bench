@@ -81,7 +81,9 @@ test('runAll skips scenarios that do not declare the matrix cell', () => {
   assert.deepEqual(readdirSync(outDir), []);
 });
 
-test('runAll limits the sweep to one scenario id and ignores an id that does not exist', () => {
+// `only` filters. An id that names nothing selects nothing here; the command that was given
+// the id by a user refuses it first (test/cli.test.mjs).
+test('runAll takes `only` as a filter: one id selects that scenario, an id that names nothing selects nothing', () => {
   const outDir = path.join(fx.root, 'out');
   const base = {
     cfg: fx.cfg,
