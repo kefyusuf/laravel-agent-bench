@@ -2,11 +2,19 @@
 /**
  * Generates every solution and distractor patch for all scenarios.
  * Each patch: materialize workspace -> apply edits (find/replace, each exactly once)
- * -> optionally add new files -> `git diff` -> write into scenarios/<id>/patches/.
+ * -> optionally add new files -> `git diff` -> the text of the patch.
+ *
+ * With no option it writes each patch over the committed file, as before. Otherwise:
+ *   --out <dir>              write under <dir>/<scenario>/<name>, leaving the tree alone
+ *   --check                  write nothing: compare what is generated with what is committed
+ *   --scenario <id>          only that scenario
+ *   --scenarios-dir <dir>    scenarios from another directory
+ * Needs Node and git, no PHP.
  */
-import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { parseArgs } from 'node:util';
 import { loadConfig, cfgPath } from '../src/config.mjs';
 import { discoverScenarios } from '../src/scenarios.mjs';
 import { materializeWorkspace } from '../src/materialize.mjs';
@@ -1821,75 +1829,159 @@ const PATCHES = {
   ],
 };
 
-const cfg = loadConfig();
-const scenarios = discoverScenarios(cfgPath(cfg, 'scenarios'));
-let generated = 0;
-const failures = [];
+/**
+ * The text of one patch. Null when an edit does not apply: the reason is then in `failures`,
+ * and nothing is written for it. A patch made of half its edits is not a patch to commit.
+ */
+function generatePatch(cfg, scenario, def, failures) {
+  const ws = path.join(cfg._root, cfg.paths.var, 'scratch', `genpatch-${scenario.id}`);
+  materializeWorkspace({
+    baseDir: path.join(cfg._root, cfg.paths.base),
+    scenarioDir: scenario.dir,
+    cell: cfg.matrix[0],
+    outDir: ws,
+    withHidden: false,
+    vendorDir: null,
+  });
 
-for (const scenario of scenarios) {
-  const defs = PATCHES[scenario.id];
-  if (!defs) {
-    console.error(`NOTE: no patch definitions for "${scenario.id}" (skipped)`);
-    continue;
+  let applied = true;
+  for (const edit of def.edits ?? []) {
+    const abs = path.join(ws, edit.file);
+    if (!existsSync(abs)) {
+      failures.push(`${scenario.id}/${def.name}: missing file ${edit.file}`);
+      applied = false;
+      continue;
+    }
+    const content = readFileSync(abs, 'utf8');
+    const occurrences = content.split(edit.find).length - 1;
+    if (occurrences !== 1) {
+      failures.push(`${scenario.id}/${def.name}: find-string in ${edit.file} occurs ${occurrences} times (expected 1)`);
+      applied = false;
+      continue;
+    }
+    writeFileSync(abs, content.replace(edit.find, edit.replace));
   }
-
-  for (const def of defs) {
-    const ws = path.join(cfg._root, cfg.paths.var, 'scratch', `genpatch-${scenario.id}`);
-    materializeWorkspace({
-      baseDir: path.join(cfg._root, cfg.paths.base),
-      scenarioDir: scenario.dir,
-      cell: cfg.matrix[0],
-      outDir: ws,
-      withHidden: false,
-      vendorDir: null,
-    });
-
-    for (const edit of def.edits ?? []) {
-      const abs = path.join(ws, edit.file);
-      if (!existsSync(abs)) {
-        failures.push(`${scenario.id}/${def.name}: missing file ${edit.file}`);
-        continue;
-      }
-      const content = readFileSync(abs, 'utf8');
-      const occurrences = content.split(edit.find).length - 1;
-      if (occurrences !== 1) {
-        failures.push(`${scenario.id}/${def.name}: find-string in ${edit.file} occurs ${occurrences} times (expected 1)`);
-        continue;
-      }
-      writeFileSync(abs, content.replace(edit.find, edit.replace));
-    }
-
-    for (const nf of def.newFiles ?? []) {
-      const dest = path.join(ws, nf.rel);
-      mkdirSync(path.dirname(dest), { recursive: true });
-      writeFileSync(dest, nf.content + (nf.content.endsWith('\n') ? '' : '\n'));
-    }
-
-    spawnSync('git', ['add', '-N', '.'], { cwd: ws });
-
-    const diff = spawnSync('git', ['diff', '--no-color', '--binary'], { cwd: ws, encoding: 'utf8' });
-    if (diff.status !== 0) {
-      failures.push(`${scenario.id}/${def.name}: git diff failed: ${diff.stderr}`);
-      rmSync(ws, { recursive: true, force: true });
-      continue;
-    }
-    if (!diff.stdout.trim()) {
-      failures.push(`${scenario.id}/${def.name}: empty diff`);
-      rmSync(ws, { recursive: true, force: true });
-      continue;
-    }
-
-    const dest = path.join(scenario.dir, 'patches', def.name);
-    mkdirSync(path.dirname(dest), { recursive: true });
-    writeFileSync(dest, diff.stdout);
-    generated++;
+  if (!applied) {
     rmSync(ws, { recursive: true, force: true });
+    return null;
   }
+
+  for (const nf of def.newFiles ?? []) {
+    const dest = path.join(ws, nf.rel);
+    mkdirSync(path.dirname(dest), { recursive: true });
+    writeFileSync(dest, nf.content + (nf.content.endsWith('\n') ? '' : '\n'));
+  }
+
+  spawnSync('git', ['add', '-N', '.'], { cwd: ws });
+
+  const diff = spawnSync('git', ['diff', '--no-color', '--binary'], { cwd: ws, encoding: 'utf8' });
+  rmSync(ws, { recursive: true, force: true });
+  if (diff.status !== 0) {
+    failures.push(`${scenario.id}/${def.name}: git diff failed: ${diff.stderr}`);
+    return null;
+  }
+  if (!diff.stdout.trim()) {
+    failures.push(`${scenario.id}/${def.name}: empty diff`);
+    return null;
+  }
+  return diff.stdout;
 }
 
-console.error(`generated ${generated} patches`);
-if (failures.length) {
-  console.error('FAILURES:');
-  for (const f of failures) console.error(` - ${f}`);
-  process.exit(1);
+/** Every patch the table defines for `scenarios`, as text. A scenario the table does not list is in `skipped`. */
+function generatePatches(cfg, scenarios) {
+  const patches = [];
+  const failures = [];
+  const skipped = [];
+  for (const scenario of scenarios) {
+    const defs = PATCHES[scenario.id];
+    if (!defs) {
+      skipped.push(scenario);
+      continue;
+    }
+    for (const def of defs) {
+      const text = generatePatch(cfg, scenario, def, failures);
+      if (text !== null) patches.push({ scenario, name: def.name, text });
+    }
+  }
+  return { patches, failures, skipped };
 }
+
+/** The .patch files committed for a scenario: name → text. */
+function committedPatches(scenario) {
+  const dir = path.join(scenario.dir, 'patches');
+  if (!existsSync(dir)) return new Map();
+  return new Map(readdirSync(dir).filter((name) => name.endsWith('.patch')).map((name) => [name, readFileSync(path.join(dir, name), 'utf8')]));
+}
+
+const USAGE = 'usage: node scripts/gen-all-patches.mjs [--out <dir> | --check] [--scenario <id>] [--scenarios-dir <dir>]';
+
+function main() {
+  const { values } = parseArgs({
+    args: process.argv.slice(2),
+    options: {
+      out: { type: 'string' },
+      check: { type: 'boolean' },
+      scenario: { type: 'string' },
+      'scenarios-dir': { type: 'string' },
+      help: { type: 'boolean', short: 'h' },
+    },
+  });
+  if (values.help) {
+    console.log(USAGE);
+    return 0;
+  }
+  if (values.check && values.out) {
+    console.error('--check writes nothing, so it takes no --out');
+    return 2;
+  }
+
+  const cfg = loadConfig();
+  const scenariosDir = values['scenarios-dir'] ? path.resolve(values['scenarios-dir']) : cfgPath(cfg, 'scenarios');
+  const scenarios = discoverScenarios(scenariosDir).filter((s) => !values.scenario || s.id === values.scenario);
+  if (values.scenario && scenarios.length === 0) {
+    console.error(`scenario "${values.scenario}" not found under ${scenariosDir}`);
+    return 2;
+  }
+
+  const { patches, failures, skipped } = generatePatches(cfg, scenarios);
+  for (const scenario of skipped) console.error(`NOTE: no patch definitions for "${scenario.id}" (skipped)`);
+
+  if (values.check) {
+    const findings = [];
+    const generated = new Map();
+    for (const { scenario, name, text } of patches) {
+      if (!generated.has(scenario)) generated.set(scenario, new Map());
+      generated.get(scenario).set(name, text);
+    }
+    for (const scenario of scenarios) {
+      const mine = generated.get(scenario) ?? new Map();
+      const committed = committedPatches(scenario);
+      for (const [name, text] of committed) {
+        if (!mine.has(name)) findings.push(`${scenario.id}/${name}: committed, but the script has no definition for it`);
+        else if (mine.get(name) !== text) findings.push(`${scenario.id}/${name}: differs from what the script generates`);
+      }
+      for (const name of mine.keys()) {
+        if (!committed.has(name)) findings.push(`${scenario.id}/${name}: generated, but not committed`);
+      }
+    }
+    console.error(`checked ${patches.length} patches against ${scenariosDir}: ${findings.length === 0 ? 'all as generated' : `${findings.length} not as generated`}`);
+    for (const finding of findings) console.error(` - ${finding}`);
+    return findings.length || failures.length ? 1 : 0;
+  }
+
+  const outDir = values.out ? path.resolve(values.out) : null;
+  for (const { scenario, name, text } of patches) {
+    const dest = outDir ? path.join(outDir, scenario.id, name) : path.join(scenario.dir, 'patches', name);
+    mkdirSync(path.dirname(dest), { recursive: true });
+    writeFileSync(dest, text);
+  }
+  console.error(`generated ${patches.length} patches${outDir ? ` into ${outDir}` : ''}`);
+  if (failures.length) {
+    console.error('FAILURES:');
+    for (const f of failures) console.error(` - ${f}`);
+    return 1;
+  }
+  return 0;
+}
+
+process.exit(main());

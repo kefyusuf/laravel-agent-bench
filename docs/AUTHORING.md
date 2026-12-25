@@ -215,7 +215,11 @@ Never hand-write patch files. Edit `scripts/gen-all-patches.mjs` (or
 ```bash
 node scripts/gen-all-patches.mjs    # rewrites all solution + distractor patches
 node bin/bench.mjs validate         # every patch must apply cleanly
+node scripts/gen-all-patches.mjs --check   # writes nothing: are the committed patches the ones the script generates?
 ```
+
+`npm test` runs that comparison too, so a patch that differs from the script's output,
+or one the script has no definition for, fails there.
 
 Edits use `find`/`replace` strings that must occur **exactly once** — the generator fails
 loudly otherwise, which is your guard against drift between the edit spec and the
