@@ -23,6 +23,15 @@ function serviceBlock(compose, name) {
   return next === -1 ? rest : rest.slice(0, next + 1);
 }
 
+/** Each job of a workflow file, with its text: from its two-space key to the next one. */
+function jobBlocks(workflow) {
+  const jobsAt = workflow.indexOf('\njobs:');
+  assert.ok(jobsAt >= 0, 'the workflow has no jobs section');
+  const jobs = workflow.slice(jobsAt);
+  const starts = [...jobs.matchAll(/^ {2}([A-Za-z0-9_-]+):\s*$/gm)];
+  return starts.map((m, i) => [m[1], jobs.slice(m.index, starts[i + 1]?.index)]);
+}
+
 test('every image the bench image builds on is pinned by digest, with its tag kept', () => {
   const images = baseImages(read('docker/Dockerfile'));
   assert.ok(images.length >= 3, 'expected the php, composer and node images');
@@ -81,4 +90,20 @@ test('the bench container sees the committed gate reports, which the var volume 
     mounts.some(([source, target]) => source === './var/gate-reports' && target === '/app/var/gate-reports'),
     './var/gate-reports must be mounted at /app/var/gate-reports: `bench report`, and the test that compares its output with the README, read the evidence there',
   );
+});
+
+test('the workflow builds the bench image and runs in it what contributors run', () => {
+  const job = jobBlocks(read('.github/workflows/benchmark.yml')).find(([, block]) => /docker compose build bench/.test(block));
+  assert.ok(job, 'no job runs `docker compose build bench`: the image the README tells contributors to use is never built in CI');
+
+  const [name, block] = job;
+  for (const [command, what] of [
+    [/npm run docker:test/, 'the container test run CONTRIBUTING documents'],
+    [/validate --dynamic --scenario \S+/, "one scenario of the gate, on the image's own PHP"],
+    [/id -u\)" != 0/, 'a check that the container does not run as root'],
+    [/BENCH_UID/, 'the ids that own the checkout, as the README tells Linux users: with the default ids the checkout is not writable from the container, and `npm ci` cannot create node_modules'],
+  ]) {
+    assert.match(block, command, `the image job "${name}" must contain ${what}`);
+  }
+  assert.match(block, /timeout-minutes:\s*\d+/, `the image job "${name}" needs a timeout`);
 });

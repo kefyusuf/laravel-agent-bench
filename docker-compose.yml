@@ -19,8 +19,10 @@ services:
         BENCH_GID: "${BENCH_GID:-1000}"
     # The harness runs unprivileged, as the user the image declares. To match the host
     # user (a Linux checkout stays writable from the container, a mounted ~/.codex stays
-    # readable), build and run with the same ids:
-    #   BENCH_UID=$(id -u) BENCH_GID=$(id -g) docker compose build bench
+    # readable), build and run with the same ids. Both are read again on every
+    # `docker compose run`, so export them instead of passing them to the build alone:
+    #   export BENCH_UID=$(id -u) BENCH_GID=$(id -g)
+    #   docker compose build bench
     # A named volume that predates the unprivileged user needs, once:
     #   docker compose run --rm --user root bench chown -R bench:bench /app/var /tmp/composer-cache
     user: "${BENCH_UID:-1000}:${BENCH_GID:-1000}"
