@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { ESLint } from 'eslint';
 import { loadConfig } from '../src/config.mjs';
 
 const root = loadConfig()._root;
@@ -47,4 +49,18 @@ test('.editorconfig states the line endings and the indentation the repository u
   assert.match(ini['[*.{php,xml,in}]'], /indent_size = 4/);
   // a context line of a patch is a single space, and Markdown uses two for a line break
   assert.match(ini['[*.{patch,md}]'], /trim_trailing_whitespace = false/);
+});
+
+test('a workspace materialised into the checkout is left alone by git and by the linter', async () => {
+  // examples/codex-agent-host.mjs documents `--out /app/agentws/<id>`: a Laravel tree with a
+  // vendor directory, one `git add -A` away from a commit. Neither file has to exist: both
+  // tools answer from their patterns. The linter's probe is a .js file, because a file the
+  // linter would never read is "ignored" whatever the configuration says.
+  const inWorkspace = (rel) => path.join(root, 'agentws', 'webhook-payout-idempotency', rel);
+
+  const ignored = spawnSync('git', ['check-ignore', '-q', '--', inWorkspace('app/Http/Kernel.php')], { cwd: root, encoding: 'utf8' });
+  assert.equal(ignored.status, 0, `git does not ignore agentws/ (${ignored.stderr.trim() || `exit ${ignored.status}`})`);
+
+  const eslint = new ESLint({ cwd: root });
+  assert.ok(await eslint.isPathIgnored(inWorkspace('vite.config.js')), 'eslint.config.mjs does not ignore agentws/');
 });
