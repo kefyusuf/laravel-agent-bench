@@ -59,7 +59,9 @@ docs/                       format spec, authoring guide, architecture, review c
 
 ## Requirements
 
-- **Harness:** Node.js ≥ 22 and npm. The harness itself imports no npm package; the tests
+- **Harness:** Node.js ≥ 22.13 on the 22 line, or 24 and later, and npm. The harness alone
+  runs on any Node 22; 22.13 is where ESLint, which `npm run lint` runs, starts on that line.
+  The harness itself imports no npm package; the tests
   use a few dev dependencies, installed with `npm install` once per checkout. `.nvmrc` has
   the Node version CI uses. Git is used for patching and diffs.
 - **Scenario execution:** PHP ≥ 8.2, Composer ≥ 2. Scenarios run Laravel with the
@@ -81,18 +83,24 @@ docker compose build bench                                     # once
 npm run docker:test                                            # harness tests in container
 npm run docker:validate                                        # structural validation
 npm run docker:vendor                                          # composer install per matrix cell
+docker compose --profile redis up -d --wait redis              # two scenarios require a Redis service
+docker compose --profile redis-cluster up -d --wait redis-1 redis-2 redis-3 redis-cluster-init
 npm run docker:gate                                            # dynamic RED/GREEN/DISTRACTOR gate
 # or pass any bench command directly:
 docker compose run --rm bench node bin/bench.mjs validate --dynamic --cell laravel-13
 ```
 
-A `redis` service is defined under the `redis` compose profile for scenarios that
-declare `requires: ["redis"]` — today `reservation-race` (start with
-`docker compose --profile redis up -d redis`; it is reachable from the bench container as
-host `redis`). The `redis-cluster-crossslot` scenario needs the real 3-master cluster instead:
-`docker compose --profile redis-cluster up -d --wait` before the dynamic gate. On native
-(plain-PHP) runs, export `REDIS_SEEDS=127.0.0.1:16379,127.0.0.1:16380,127.0.0.1:16381`
-(the profile publishes those ports) — CI does both automatically.
+Two scenarios declare a service in `requires`, and the dynamic gate fails them when it is
+missing, so the two Redis services are started before the gate. A `redis` service is defined
+under the `redis` compose profile for scenarios that declare `requires: ["redis"]` — today
+`reservation-race` (start with `docker compose --profile redis up -d --wait redis`; it is
+reachable from the bench container as host `redis`). The `redis-cluster-crossslot` scenario
+needs the real 3-master cluster instead:
+`docker compose --profile redis-cluster up -d --wait redis-1 redis-2 redis-3 redis-cluster-init`.
+The services are named because `bench` is in no profile: an `up` without a service list starts
+it too, and it exits at once. On native (plain-PHP) runs, export
+`REDIS_SEEDS=127.0.0.1:16379,127.0.0.1:16380,127.0.0.1:16381` (the profile publishes those
+ports) — CI does both automatically.
 
 ## Quickstart
 
@@ -108,6 +116,7 @@ node bin/bench.mjs vendor:prepare
 
 # 2. dynamic validation: the benchmark's own quality gate
 #    broken→visible green/hidden red · +solution→all green · +distractor→hidden red
+#    two scenarios require a Redis service: start them first, see "Services a scenario can require"
 node bin/bench.mjs validate --dynamic
 #    add --json --out <file> to keep the per-scenario gate report as JSON (CI uploads one per cell)
 node bin/bench.mjs validate --dynamic --json --out dynamic-report.json
@@ -128,8 +137,9 @@ node bin/bench.mjs run --scenario webhook-payout-idempotency --patch fix.patch
 
 Verdicts: `pass` · `fail-visible` · `fail-hidden` · `no-change` · `tampered` (modified
 `tests/`, `phpunit.xml`, `composer.json`, `bootstrap/`, `vendor/`) · `agent-timeout` ·
-`error` (nothing was graded: a service the scenario requires is missing, or no parsed test
-summary) · `patch-not-applicable`.
+`error` (nothing was graded: a service the scenario requires is missing, or the workspace has
+no phpunit in it) · `patch-not-applicable`. A test summary that does not parse is a failed
+fix, `fail-visible` or `fail-hidden`, not an `error`.
 
 ## Services a scenario can require
 
@@ -155,6 +165,19 @@ send no credentials: against a Redis that asks for a password, `redis` reports t
 server's answer to `PING` instead of `+PONG`. For `mysql` and `postgres` only the extension
 is checked; where the server runs is left to the first scenario that needs one.
 
+### Environment variables
+
+| Variable | Read by | Default |
+| --- | --- | --- |
+| `BENCH_PHP` | the PHPUnit runner and the service checks: the PHP binary they start | `php` |
+| `BENCH_COMPOSER` | `bench vendor:lock` and `bench vendor:prepare`: the Composer command; it may carry arguments | `composer` |
+| `REDIS_RACE_HOST` | the `redis` service check, and the tests of the scenario that needs it | `redis:6379` |
+| `REDIS_SEEDS` | the `redis-cluster` service check, and the tests of the scenario that needs it | `redis-1:6379,redis-2:6379,redis-3:6379` |
+
+The compose file sets the first two for the bench image, where both binaries are on `PATH`.
+Outside compose, point the two Redis variables at the published ports, as the table above
+shows.
+
 ## Locked dependencies
 
 Each matrix cell installs from a committed lock file. `stubs/locks/<cell>/composer.json` is
@@ -167,6 +190,8 @@ To move to newer releases:
 
 ```bash
 docker compose run --rm bench node bin/bench.mjs vendor:lock     # or --cell <id>
+docker compose --profile redis up -d --wait redis
+docker compose --profile redis-cluster up -d --wait redis-1 redis-2 redis-3 redis-cluster-init
 npm run docker:gate                                               # the gate on the new closure
 ```
 
@@ -212,7 +237,7 @@ Notes:
   rotation policy).
 - Any agent works the same way: a command that receives the workspace and a PROMPT.md
   path and edits the workspace. Verdicts: `pass`, `fail-visible`, `fail-hidden`,
-  `no-change`, `tampered`, `agent-timeout`, `error`.
+  `no-change`, `tampered`, `agent-timeout`, `error`, `patch-not-applicable`.
 - `--json --out <file>` writes the full result (agent output tail, patch, verdicts) for
   downstream scoring.
 - Prefer a host-side agent? See `examples/codex-agent-host.mjs` (materialize → agent on
@@ -393,7 +418,8 @@ The other nine, the multi-defect one among them, end as `error` before the agent
 (`bench diagnose --scenario <id> --agent '<cmd with {{workspace}} {{prompt}}>' [--judge '<cmd with {{prompt}}>']`).
 The deterministic keyword
 score gates; an optional judge agent grades the diagnosis semantically against the
-known root cause and its verdict is authoritative when present.
+known root cause and its verdict is authoritative when present. The verdict is
+`diagnosis-pass`, `diagnosis-partial` (with a judge) or `diagnosis-miss`.
 **Judge-agreement study (11 scenarios, codex read-only + codex-as-judge, laravel-13):**
 judge vs human author 11/11; keywords vs human 9/11 — both keyword misses are
 over-credits a human graded partial:
